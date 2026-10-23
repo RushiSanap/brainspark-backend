@@ -1,0 +1,5 @@
+<p>Dear <%= @student.student_profile.parent_name.presence || 'Parent/Guardian' %>,</p>
+<p>Update for <strong><%= @student.name %></strong>:</p>
+<h3><%= @title %></h3>
+<%= simple_format(@body) if @body.present? %>
+<p>This is an automated message from BrainSpark.</p>

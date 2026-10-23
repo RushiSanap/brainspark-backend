@@ -1,0 +1,61 @@
+class Question < ApplicationRecord
+  string_enum :nature, %w[objective subjective]
+  string_enum :answer_type, %w[single multiple numerical subjective]
+  string_enum :difficulty, %w[easy medium hard]
+  string_enum :status, %w[draft ready needs_review archived]
+  string_enum :ocr_status, %w[pending done failed unavailable]
+
+  belongs_to :subject
+  belongs_to :section
+  belongs_to :chapter
+  belongs_to :topic
+  belongs_to :created_by, class_name: 'User', optional: true
+  belongs_to :current_version, class_name: 'QuestionVersion', optional: true
+
+  has_many :versions, -> { order(:version_number) }, class_name: 'QuestionVersion', dependent: :destroy, inverse_of: :question
+  has_many :question_target_exams, dependent: :destroy
+  has_many :target_exams, through: :question_target_exams
+  has_many :question_grades, dependent: :destroy
+  has_many :grades, through: :question_grades
+  has_many :exam_questions, dependent: :restrict_with_error
+  has_many :bookmarks, dependent: :destroy
+
+  before_validation :sync_hierarchy_from_topic
+  # current_version_id is a foreign key to question_versions: release it before the versions are destroyed.
+  before_destroy :detach_current_version, prepend: true
+  validate :nature_matches_answer_type
+
+  # Questions that can go into an online exam.
+  scope :usable_in_exams, -> { where(status: 'ready', nature: 'objective').where.not(answer_type: 'subjective') }
+  scope :for_subject, ->(ids) { ids.present? ? where(subject_id: ids) : all }
+
+  def accuracy
+    attempt_count.zero? ? nil : (correct_count * 100.0 / attempt_count).round(1)
+  end
+
+  def used_in_published_exam?
+    exam_questions.joins(:exam).where.not(exams: { status: 'draft' }).exists?
+  end
+
+  private
+
+  def detach_current_version
+    update_columns(current_version_id: nil) if current_version_id # rubocop:disable Rails/SkipsModelValidations
+  end
+
+  def sync_hierarchy_from_topic
+    return unless topic
+
+    self.chapter = topic.chapter
+    self.section = topic.chapter.section
+    self.subject = topic.chapter.section.subject
+  end
+
+  def nature_matches_answer_type
+    if nature_subjective? && !answer_type_subjective?
+      errors.add(:answer_type, 'must be subjective for a subjective question')
+    elsif nature_objective? && answer_type_subjective?
+      errors.add(:answer_type, 'must be single, multiple or numerical for an objective question')
+    end
+  end
+end

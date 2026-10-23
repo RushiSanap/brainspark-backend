@@ -1,0 +1,11 @@
+Dear <%= @student.student_profile.parent_name.presence || 'Parent/Guardian' %>,
+
+Update for <%= @student.name %>:
+
+<%= @title %>
+<% if @body.present? %>
+
+<%= @body %>
+<% end %>
+
+This is an automated message from BrainSpark.

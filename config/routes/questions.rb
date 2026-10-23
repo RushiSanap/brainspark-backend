@@ -1,0 +1,21 @@
+# Routes for the questions area (drawn inside namespace :api, :v1).
+resources :questions, only: %i[index show create update destroy] do
+  collection do
+    get :facets
+    get :tagging_queue
+    post :bulk_update
+    post :bulk_delete
+    post :bulk_upload
+    post :answer_key_import
+  end
+  member do
+    get :versions
+    get :preview
+    get :duplicates
+    post :ocr
+    post :mark_ready
+    post :flag_review
+    post :archive
+    post :unarchive
+  end
+end

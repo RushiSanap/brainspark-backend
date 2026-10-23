@@ -1,0 +1,16 @@
+# Recurring jobs (sidekiq-cron). Agents add entries here.
+attempt_sweeper:
+  cron: '* * * * *'
+  class: 'AttemptSweeperJob'
+  queue: default
+  description: Auto-submits attempts that passed their end time or the exam hard end.
+exam_reminders:
+  cron: '*/5 * * * *'
+  class: 'ExamReminderJob'
+  queue: default
+  description: Sends 1-day and 1-hour reminders for scheduled exams.
+result_publisher:
+  cron: '* * * * *'
+  class: 'ResultPublisherJob'
+  queue: default
+  description: Publishes results whose publish time has arrived.
