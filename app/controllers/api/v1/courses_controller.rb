@@ -60,7 +60,7 @@ module Api
 
       def course_params
         params.permit(:name, :description, :active, :location_id, :grade_id, :has_batches, :has_batch_types,
-                      batch_types: [], subject_ids: []).to_h
+                      batch_types: [], batch_names: [], subject_ids: []).to_h
       end
     end
   end

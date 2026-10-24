@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_18_100002) do
+ActiveRecord::Schema[8.1].define(version: 2026_10_24_110001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
@@ -179,6 +179,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_18_100002) do
     t.index ["student_id"], name: "index_bookmarks_on_student_id"
   end
 
+  create_table "chapter_grades", force: :cascade do |t|
+    t.bigint "chapter_id", null: false
+    t.bigint "grade_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["chapter_id", "grade_id"], name: "index_chapter_grades_on_chapter_id_and_grade_id", unique: true
+    t.index ["chapter_id"], name: "index_chapter_grades_on_chapter_id"
+    t.index ["grade_id"], name: "index_chapter_grades_on_grade_id"
+  end
+
   create_table "chapters", force: :cascade do |t|
     t.bigint "section_id", null: false
     t.string "name", null: false
@@ -211,6 +221,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_18_100002) do
     t.boolean "has_batches", default: true, null: false
     t.boolean "has_batch_types", default: false, null: false
     t.string "batch_types", default: [], null: false, array: true
+    t.string "batch_names", default: [], null: false, array: true
     t.index ["grade_id"], name: "index_courses_on_grade_id"
     t.index ["location_id", "grade_id"], name: "index_courses_one_per_location_and_grade", unique: true
     t.index ["location_id"], name: "index_courses_on_location_id"
@@ -361,6 +372,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_18_100002) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["level"], name: "index_grades_on_level", unique: true
+  end
+
+  create_table "location_grades", force: :cascade do |t|
+    t.bigint "location_id", null: false
+    t.bigint "grade_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["grade_id"], name: "index_location_grades_on_grade_id"
+    t.index ["location_id", "grade_id"], name: "index_location_grades_on_location_id_and_grade_id", unique: true
+    t.index ["location_id"], name: "index_location_grades_on_location_id"
   end
 
   create_table "locations", force: :cascade do |t|
@@ -698,6 +719,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_18_100002) do
   add_foreign_key "exam_templates", "users", column: "creator_id"
   add_foreign_key "exams", "target_exams"
   add_foreign_key "exams", "users", column: "creator_id"
+  add_foreign_key "location_grades", "grades"
+  add_foreign_key "location_grades", "locations"
   add_foreign_key "notifications", "users"
   add_foreign_key "objections", "exam_questions"
   add_foreign_key "objections", "users", column: "resolved_by_id"

@@ -44,8 +44,9 @@ Example (`GET /api/v1/grades -> HTTP 200`, from the request spec):
 
 ## Locations
 
-A location offers some of the classes 1 to 12. Linking a class to a location creates that class at the location (see Classes below).
-Fields: `id, name, code, city, address, active, grade_ids, grades [{id, level, name}], class_count, batch_count, student_count`. `batch_count` leaves out the hidden default batches of classes without batches; `student_count` counts active students. Names are unique (case-insensitive).
+A location offers some of the classes 1 to 12. Offering a class only puts it on the location's list; the class itself (with its batches or subjects) is set up afterwards (see Classes below).
+Fields: `id, name, code, city, address, active, grade_ids, grades [{id, level, name}], class_grade_ids, class_count, batch_count, student_count`. `batch_count` leaves out the hidden default batches of classes without batches; `student_count` counts active students. Names are unique (case-insensitive).
+`grade_ids`/`grades` are the classes the location offers; `class_grade_ids` are the offered classes that have been set up as a class there (`class_count` of them). Creating a class for a grade the location does not offer yet adds it to the offered list.
 
 ### GET /locations
 Role: admin, teacher. Not paginated (sorted by name). Query: `active=true|false`, `q` (matches name, city, code).
@@ -84,7 +85,7 @@ Example (`GET /api/v1/locations -> HTTP 200`, from the request spec):
 Role: admin, teacher.
 
 ### POST /locations
-Role: admin. Body (JSON or form): `name` (required), `code`, `city`, `address`, `active`, `grade_ids` (array of grade ids: the classes the location offers; each becomes a class at the location). Unknown class ids give `422` and nothing is created.
+Role: admin. Body (JSON or form): `name` (required), `code`, `city`, `address`, `active`, `grade_ids` (array of grade ids: the classes the location offers). Offering a class does not set it up: no class exists until it is added with `POST /classes`, which is meant to pick among the offered classes that have none yet (`grade_ids` minus `class_grade_ids`). Unknown class ids give `422` and nothing is created.
 
 Example (`POST /api/v1/locations -> HTTP 201`, from the request spec):
 
@@ -122,7 +123,7 @@ Example (`POST /api/v1/locations -> HTTP 201`, from the request spec):
 
 ### PATCH /locations/:id
 Role: admin. Same body as create (send only what changes). Use `{ "active": false }` to deactivate.
-`grade_ids`, when present, makes the location offer exactly those classes: new ones are created, removed ones are deleted. A class that has batches or students cannot be removed (`422` naming the class and what uses it). Omit `grade_ids` to leave the classes alone.
+`grade_ids`, when present, makes the location offer exactly those classes. Taking a class off the list also deletes its set-up class when it has no batches or students; otherwise it cannot be removed (`422` naming the class and what uses it). Omit `grade_ids` to leave the classes alone.
 
 Example (`PATCH /api/v1/locations/3075 -> HTTP 200`, from the request spec):
 
@@ -163,10 +164,11 @@ Example (`DELETE /api/v1/locations/3079 -> HTTP 409`, from the request spec):
 
 A class at a location (Class 9 at Dodi). It decides its own shape:
 
-- `has_batches` (default `true`): `false` for a class where everyone studies the same subjects. Its `subject_ids` are then its own, and the API keeps one hidden default batch (`default_batch_id`) so students, exams and reports work like everywhere else. Default batches are never listed in `batches`.
+- `has_batches` (default `false` when a class is created; the class form leaves it off): `false` for a class where everyone studies the same subjects. Its `subject_ids` are then its own, and the API keeps one hidden default batch (`default_batch_id`) so students, exams and reports work like everywhere else. Default batches are never listed in `batches`.
 - `has_batch_types` (default `false`): `true` when the batches are split into types, listed in `batch_types` (for example `["regular", "integrated"]`). Types are lowercase words with underscores; any text sent (such as `Crash course`) is normalised (`crash_course`).
+- `batch_names`: the batch names a class with batches offers (for example `["PCM", "PCB", "PCMB"]`), free text of 1 to 60 characters, trimmed and without repeats (case-insensitive). Required (at least one) when a request turns `has_batches` on or sends `batch_names`; always `[]` for a class without batches. Add batch picks its name from this list.
 
-Fields: `id, name, description, active, location {id, name}, grade {id, level, name}, has_batches, has_batch_types, batch_types, subject_ids, subjects [{id, name}], default_batch_id, batch_count, student_count, batches [{id, name, batch_type, academic_year, active, starts_on, ends_on, subject_ids, subjects, student_count}]`.
+Fields: `id, name, description, active, location {id, name}, grade {id, level, name}, has_batches, has_batch_types, batch_types, batch_names, subject_ids, subjects [{id, name}], default_batch_id, batch_count, student_count, batches [{id, name, batch_type, academic_year, active, starts_on, ends_on, subject_ids, subjects, student_count}]`.
 For a class with batches, `subjects` is everything its batches teach. A location has at most one class per grade (`422` otherwise). `name` defaults to the grade name.
 
 ### GET /classes
@@ -186,7 +188,7 @@ Example (`GET /api/v1/classes -> HTTP 403`, from the request spec):
 Role: admin, teacher. Same shape as one list row.
 
 ### POST /classes
-Role: admin. Body: `location_id`, `grade_id` (required), `has_batches`, `has_batch_types`, `batch_types` (array), `subject_ids` (array; used when `has_batches` is `false`), `active`. A class without batches gets its hidden default batch straight away.
+Role: admin. Body: `location_id`, `grade_id` (required), `has_batches`, `has_batch_types`, `batch_types` (array), `batch_names` (array), `subject_ids` (array; used when `has_batches` is `false`), `active`. A class without batches gets its hidden default batch straight away.
 
 Example (`POST /api/v1/classes -> HTTP 201`, from the request spec):
 
@@ -235,6 +237,7 @@ Example (`POST /api/v1/classes -> HTTP 201`, from the request spec):
 Role: admin. Send only what changes. Rules (all `422` with a message that names the class):
 - turning `has_batches` off needs a class with no batches (move or delete them first); turning it on again removes the hidden batch, or keeps it as an ordinary batch named "All students" when it already has students;
 - `has_batch_types` cannot be turned off, and a type cannot be removed from `batch_types`, while a batch still uses it;
+- `batch_names` is replaced as sent, needs at least one name while the class has batches, and cannot drop a name that a batch still has; turning batches off clears it, and turning them on again keeps an "All students" batch in the list;
 - `subject_ids`, when present and the class has no batches, replaces the class's subjects (omit it to leave them alone);
 - a class that already has batches cannot change `location_id` or `grade_id`.
 
@@ -245,7 +248,7 @@ Role: admin. `204` when the class has no batches and no students (its hidden def
 
 ## Batches
 
-A batch (PCM, PCB, PCMB ...) belongs to a class at a location. Its `batch_type` is `standard` (no type) or one of the types its class offers (`422` otherwise, with a hint to turn on batch types in the class settings). Classes without batches (`has_batches: false`) take no batches of their own.
+A batch (PCM, PCB, PCMB ...) belongs to a class at a location. Its `batch_type` is `standard` (no type) or one of the types its class offers (`422` otherwise, with a hint to turn on batch types in the class settings). Classes without batches (`has_batches: false`) take no batches of their own. A new batch's `name` must be one of the class's `batch_names` (matched without regard to case and saved the way the class spells it): `422` with the list and a hint to add the name in the class settings, or `has no batch names yet` when the class lists none. Renaming an existing batch is checked the same way; a batch that is not renamed keeps whatever name it has.
 Fields: `id, name, batch_type, academic_year, active, default_batch, starts_on, ends_on, course {id, name, has_batches, has_batch_types}, grade {id, level, name}, location {id, name}, subject_ids, subjects [{id, name}], student_count`. `course` is the class (the field keeps its old name).
 `student_count` counts active students currently in the batch. `default_batch` is `true` for the hidden batch of a class without batches; it cannot be edited or deleted directly (`422`: change it from the class settings).
 
@@ -989,6 +992,11 @@ Example (`GET /api/v1/students -> HTTP 200`, from the request spec):
 
 ### GET /teachers
 Role: admin, teacher. Teachers only, same query and paging as `/users` (`q`, `active`, `sort`, `dir`).
+
+### DELETE /teachers/:id
+Role: admin. Deletes a teacher for good, with their subject and batch assignments, sessions and notifications. Returns `204`.
+
+Only a teacher nothing refers to can go. A teacher who created questions (or question versions), exams, exam templates or announcements, resolved objections, or left audit entries (every login is one) is kept: `409` with a message such as `Teacher 'Asha' cannot be deleted because they have activity on record (12 questions, 3 exams). Deactivate the teacher instead: ...`. Deactivate with `DELETE /users/:id`, which keeps everything and blocks login. `422` for an admin deleting themselves or for a user who is not a teacher; `404` for an unknown id; `403` for non-admins. The deletion is audited as `teachers.delete`.
 
 ### POST /students/move
 Role: admin. Body `{ "student_ids": [1, 2], "batch_id": 7 }`. Moves active students to the batch, closing their open enrollment and opening a new one (history is kept) and re-syncing exam rosters. All-or-nothing (`422` if any id is not an active student, the batch does not exist, or a roll number clashes in the target batch). Students already in the batch are counted in `unchanged`.

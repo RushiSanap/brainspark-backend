@@ -42,12 +42,20 @@ module Organisation
 
     def apply_settings!
       @course.assign_attributes(@attrs.slice('name', 'description', 'active', 'location_id', 'grade_id'))
-      has_batches = cast(@attrs['has_batches'], @course.has_batches)
+      # a class starts without batches unless the request says otherwise
+      has_batches = cast(@attrs['has_batches'], @course.new_record? ? false : @course.has_batches)
       has_types = has_batches && cast(@attrs['has_batch_types'], @course.has_batch_types)
       types = has_types ? requested_types : []
+      names = has_batches ? requested_names : []
       guard_batches_off!(has_batches)
       guard_types!(has_types, types)
-      @course.assign_attributes(has_batches: has_batches, has_batch_types: has_types, batch_types: types)
+      guard_names!(has_batches, names)
+      @course.assign_attributes(has_batches: has_batches, has_batch_types: has_types, batch_types: types, batch_names: names)
+    end
+
+    def requested_names
+      raw = @attrs.key?('batch_names') ? Array(@attrs['batch_names']) : @course.batch_names
+      raw.map { |n| n.to_s.squish }.compact_blank.uniq(&:downcase)
     end
 
     def requested_types
@@ -63,6 +71,21 @@ module Organisation
 
       noun = count == 1 ? '1 batch' : "#{count} batches"
       raise UnprocessableError, "#{label} still has #{noun}. Move or delete them before turning batches off."
+    end
+
+    # A class that has batches must say which ones it offers (checked when the request sets the class's shape), and a
+    # name cannot be removed while a batch still has it.
+    def guard_names!(has_batches, names)
+      return unless has_batches
+
+      shape_given = @attrs.key?('has_batches') || @attrs.key?('batch_names')
+      raise UnprocessableError, "Choose at least one batch for #{label}, or turn batches off." if names.empty? && shape_given
+      return unless @course.persisted?
+
+      missing = @course.named_batches.distinct.pluck(:name) - names
+      return if missing.empty?
+
+      raise UnprocessableError, "#{label} still has batches named #{missing.to_sentence}. Move or delete them before removing the name."
     end
 
     # A type cannot be removed (or batch types turned off) while a batch still uses it.
@@ -95,6 +118,7 @@ module Organisation
     def retire_default(batch)
       if batch.student_profiles.exists? || batch.batch_enrollments.exists?
         batch.update!(default_batch: false)
+        @course.update!(batch_names: (@course.batch_names + [batch.name]).uniq(&:downcase)) # it is now one of the class's batches
       else
         batch.destroy!
       end

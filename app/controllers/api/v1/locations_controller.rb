@@ -13,7 +13,7 @@ module Api
           scope = scope.where('locations.name ILIKE :q OR locations.city ILIKE :q OR locations.code ILIKE :q',
                               q: like(params[:q]))
         end
-        scope = scope.preload(courses: :grade)
+        scope = scope.preload(:courses, location_grades: :grade)
         classes = Course.group(:location_id).count
         batches = Batch.joins(:course).where(default_batch: false).group('courses.location_id').count
         students = StudentProfile.joins(:user, batch: :course).where(users: { active: true }).group('courses.location_id').count
@@ -50,7 +50,7 @@ module Api
       private
 
       def set_location
-        @location = Location.preload(courses: :grade).find(params.expect(:id))
+        @location = Location.preload(:courses, location_grades: :grade).find(params.expect(:id))
       end
 
       def location_params

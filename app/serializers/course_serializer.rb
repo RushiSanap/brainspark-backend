@@ -13,6 +13,7 @@ class CourseSerializer < BaseSerializer
       has_batches: object.has_batches,
       has_batch_types: object.has_batch_types,
       batch_types: object.batch_types,
+      batch_names: object.batch_names,
       subject_ids: subjects.map(&:id),
       subjects: subjects.map { |s| { id: s.id, name: s.name } },
       default_batch_id: default_batch&.id,

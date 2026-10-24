@@ -50,6 +50,7 @@ def seed_class(location, grade, subjects, has_batches: true, types: [], batches:
 
   course = Organisation::SaveCourse.call(attrs: { location_id: location.id, grade_id: grade.id, has_batches: has_batches,
                                                   has_batch_types: types.any?, batch_types: types,
+                                                  batch_names: has_batches ? batches.keys : [],
                                                   subject_ids: class_subjects.map { |n| subjects[n].id } }).course
   (types.presence || ['standard']).each do |type|
     batches.each do |name, names|
@@ -77,6 +78,7 @@ kothrud_11 = Course.find_by!(grade: grades[11], location: kothrud)
 Batch.find_or_create_by!(course: kothrud_11, name: 'PCB Evening', batch_type: 'regular', academic_year: YEAR) do |b|
   b.subjects = subjects.values_at(*STREAMS['PCB'])
 end if kothrud_11.allowed_batch_types.include?('regular')
+kothrud_11.update!(batch_names: (kothrud_11.batch_names + ['PCB Evening']).uniq)
 
 # Dodi: Classes 9 and 10 have no batches; 11 and 12 have Regular batches only.
 # Sinnar: the same, plus Integrated batches (PCM and PCB) for 11 and 12.

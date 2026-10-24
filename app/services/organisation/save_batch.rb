@@ -15,6 +15,7 @@ module Organisation
       ActiveRecord::Base.transaction do
         @batch.assign_attributes(@attrs.slice(*FIELDS))
         @batch.batch_type = Course.slug_type(@batch.batch_type).presence || 'standard'
+        pick_offered_name!
         @batch.save!
         changeset = @batch.saved_changes.except('updated_at', 'created_at')
         replace_subjects(changeset)
@@ -23,6 +24,24 @@ module Organisation
     end
 
     private
+
+    # A batch of a class that has batches is one of the names the class offers (matched without regard to case, saved
+    # the way the class spells it). An existing batch keeps its name unless the name is being changed.
+    def pick_offered_name!
+      course = @batch.course
+      return unless course&.has_batches && !@batch.default_batch && (@batch.new_record? || @batch.name_changed?)
+
+      label = "#{course.grade.name} at #{course.location.name}"
+      raise UnprocessableError, "#{label} has no batch names yet. Add them in the class settings first." if course.batch_names.empty?
+
+      @batch.name = offered_match(course.batch_names, label)
+    end
+
+    def offered_match(offered, label)
+      offered.find { |n| n.casecmp?(@batch.name.to_s.squish) } ||
+        raise(UnprocessableError, "'#{@batch.name}' is not one of the batches of #{label} (#{offered.to_sentence}). " \
+                                  'Add it in the class settings first.')
+    end
 
     def replace_subjects(changeset)
       return unless @attrs.key?('subject_ids')

@@ -36,7 +36,7 @@ RSpec.describe 'Organisation structure', type: :request do
       create(:batch, course: course)
       get '/api/v1/locations', headers: auth_headers(teacher)
       expect(response).to have_http_status(:ok)
-      expect(json[:data].first).to include(name: 'Pune', active: true, class_count: 1, batch_count: 1, grade_ids: [class9.id])
+      expect(json[:data].first).to include(name: 'Pune', active: true, class_count: 1, batch_count: 1, grade_ids: [class9.id], class_grade_ids: [class9.id])
     end
 
     it 'filters by active and q' do
@@ -94,26 +94,37 @@ RSpec.describe 'Organisation structure', type: :request do
       expect(Location.exists?(pune.id)).to be(true)
     end
 
-    it 'links classes when creating a location and shows them on the list', doc: 'locations_create_with_classes' do
+    it 'offers classes when creating a location, without setting any of them up yet', doc: 'locations_create_with_classes' do
       class10 = create(:grade, level: 10)
       post '/api/v1/locations', params: { name: 'Dodi', grade_ids: [class9.id, class10.id] }, headers: auth_headers(admin)
       expect(response).to have_http_status(:created)
-      expect(json[:data]).to include(class_count: 2, grade_ids: [class9.id, class10.id], batch_count: 0)
+      expect(json[:data]).to include(class_count: 0, grade_ids: [class9.id, class10.id], class_grade_ids: [], batch_count: 0)
       expect(json[:data][:grades].pluck(:level)).to eq([9, 10])
-      expect(Course.where(location_id: json[:data][:id]).pluck(:name)).to contain_exactly('Class 9', 'Class 10')
+      expect(Course.where(location_id: json[:data][:id])).to be_empty
       expect(AuditLog.find_by(action: 'locations.create', auditable_id: json[:data][:id]).changeset).to include('grade_ids' => [[], [class9.id, class10.id].sort])
     end
 
-    it 'adds and removes classes on update, and leaves them alone when grade_ids is omitted' do
+    it 'changes the offered classes on update, and leaves them alone when grade_ids is omitted' do
       create(:course, location: pune, grade: class9)
       patch "/api/v1/locations/#{pune.id}", params: { city: 'Pune City' }, headers: auth_headers(admin)
       expect(json[:data][:grade_ids]).to eq([class9.id])
       patch "/api/v1/locations/#{pune.id}", params: { grade_ids: [class11.id] }, headers: auth_headers(admin)
       expect(response).to have_http_status(:ok)
       expect(json[:data][:grade_ids]).to eq([class11.id])
-      expect(Course.where(location: pune).pluck(:grade_id)).to eq([class11.id])
+      # Class 9 had no batches or students, so it went with its offer; Class 11 is offered but not set up
+      expect(Course.where(location: pune)).to be_empty
+      expect(json[:data]).to include(class_count: 0, class_grade_ids: [])
       patch "/api/v1/locations/#{pune.id}", params: { grade_ids: [] }, headers: auth_headers(admin)
       expect(json[:data]).to include(class_count: 0, grade_ids: [])
+    end
+
+    it 'shows which offered classes are already set up, and keeps a set-up class on the offered list' do
+      post '/api/v1/classes', params: { location_id: pune.id, grade_id: class9.id }, headers: auth_headers(admin)
+      expect(response).to have_http_status(:created)
+      get "/api/v1/locations/#{pune.id}", headers: auth_headers(admin)
+      expect(json[:data]).to include(grade_ids: [class9.id], class_grade_ids: [class9.id])
+      patch "/api/v1/locations/#{pune.id}", params: { grade_ids: [class9.id, class11.id] }, headers: auth_headers(admin)
+      expect(json[:data]).to include(grade_ids: [class9.id, class11.id], class_grade_ids: [class9.id], class_count: 1)
     end
 
     it 'refuses to unlink a class that has batches or students' do
@@ -164,9 +175,41 @@ RSpec.describe 'Organisation structure', type: :request do
 
     it 'creates a class with batches split into types' do
       post '/api/v1/classes', params: { location_id: pune.id, grade_id: class11.id, has_batches: true, has_batch_types: true,
-                                        batch_types: ['Regular', 'Crash course'] }, headers: auth_headers(admin)
+                                        batch_types: ['Regular', 'Crash course'], batch_names: %w[PCM PCB] }, headers: auth_headers(admin)
       expect(response).to have_http_status(:created)
-      expect(json[:data]).to include(has_batches: true, has_batch_types: true, batch_types: %w[regular crash_course], default_batch_id: nil)
+      expect(json[:data]).to include(has_batches: true, has_batch_types: true, batch_types: %w[regular crash_course], batch_names: %w[PCM PCB], default_batch_id: nil)
+    end
+
+    it 'starts a class without batches unless the request says otherwise' do
+      post '/api/v1/classes', params: { location_id: pune.id, grade_id: class11.id }, headers: auth_headers(admin)
+      expect(response).to have_http_status(:created)
+      expect(json[:data]).to include(has_batches: false, batch_names: [])
+    end
+
+    it 'asks for at least one batch when batches are on, and trims and de-duplicates the names' do
+      post '/api/v1/classes', params: { location_id: pune.id, grade_id: class11.id, has_batches: true }, headers: auth_headers(admin)
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(json[:errors].first).to include('Choose at least one batch', 'Class 11 at Pune')
+      post '/api/v1/classes', params: { location_id: pune.id, grade_id: class11.id, has_batches: true, batch_names: ['  PCM ', 'pcm', 'PCB', ''] },
+                              headers: auth_headers(admin)
+      expect(response).to have_http_status(:created)
+      expect(json[:data][:batch_names]).to eq(%w[PCM PCB])
+    end
+
+    it 'forgets the batch names when batches are turned off' do
+      course = Organisation::SaveCourse.call(attrs: { location_id: pune.id, grade_id: class11.id, has_batches: true, batch_names: %w[PCM] }).course
+      patch "/api/v1/classes/#{course.id}", params: { has_batches: false }, headers: auth_headers(admin)
+      expect(json[:data]).to include(has_batches: false, batch_names: [])
+    end
+
+    it 'refuses to remove a batch name that a batch still has' do
+      course = Organisation::SaveCourse.call(attrs: { location_id: pune.id, grade_id: class11.id, has_batches: true, batch_names: %w[PCM PCB] }).course
+      create(:batch, course: course, name: 'PCM')
+      patch "/api/v1/classes/#{course.id}", params: { has_batches: true, batch_names: %w[PCB] }, headers: auth_headers(admin)
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(json[:errors].first).to include('still has batches named PCM')
+      patch "/api/v1/classes/#{course.id}", params: { batch_names: %w[PCM PCB PCMB] }, headers: auth_headers(admin)
+      expect(json[:data][:batch_names]).to eq(%w[PCM PCB PCMB])
     end
 
     it 'rejects unknown subjects, a duplicate class and missing fields' do
@@ -265,13 +308,14 @@ RSpec.describe 'Organisation structure', type: :request do
 
       it 'turns batches on again: an empty hidden batch disappears, one with students becomes an ordinary batch' do
         plain = Organisation::SaveCourse.call(attrs: { location_id: pune.id, grade_id: class9.id, has_batches: false }).course
-        patch "/api/v1/classes/#{plain.id}", params: { has_batches: true }, headers: auth_headers(admin)
+        patch "/api/v1/classes/#{plain.id}", params: { has_batches: true, batch_names: ['PCM'] }, headers: auth_headers(admin)
         expect(json[:data]).to include(has_batches: true, default_batch_id: nil, batches: [])
 
         other = Organisation::SaveCourse.call(attrs: { location_id: create(:location).id, grade_id: class9.id, has_batches: false }).course
         create(:student_user, batch: other.default_batch)
-        patch "/api/v1/classes/#{other.id}", params: { has_batches: true }, headers: auth_headers(admin)
+        patch "/api/v1/classes/#{other.id}", params: { has_batches: true, batch_names: ['PCM'] }, headers: auth_headers(admin)
         expect(json[:data][:default_batch_id]).to be_nil
+        expect(json[:data][:batch_names]).to contain_exactly('PCM', 'All students')
         expect(json[:data][:batches]).to contain_exactly(include(name: 'All students', student_count: 1))
       end
 
@@ -295,8 +339,8 @@ RSpec.describe 'Organisation structure', type: :request do
 
   describe 'batches' do
     let(:pune) { create(:location, name: 'Pune') }
-    let(:course11) { create(:course, location: pune, grade: class11) }
-    let(:course9) { create(:course, location: pune, grade: class9) }
+    let(:course11) { create(:course, location: pune, grade: class11, batch_names: %w[PCM A B Renamed]) }
+    let(:course9) { create(:course, location: pune, grade: class9, batch_names: %w[Dup B Renamed]) }
 
     it 'creates a batch of a type the class offers, with subjects', doc: 'batches_create' do
       course11.update!(has_batch_types: true, batch_types: ['regular'])
@@ -308,6 +352,31 @@ RSpec.describe 'Organisation structure', type: :request do
       expect(json[:data][:course]).to include(id: course11.id, has_batches: true, has_batch_types: true)
       expect(json[:data][:grade]).to include(level: 11)
       expect(AuditLog.where(action: 'batches.create')).to exist
+    end
+
+    it 'only accepts a name the class offers, saved the way the class spells it' do
+      course = create(:course, location: pune, grade: class11, batch_names: %w[PCM PCB])
+      post '/api/v1/batches', params: { course_id: course.id, name: 'Commerce', academic_year: '2026-27' }, headers: auth_headers(admin)
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(json[:errors].first).to include("'Commerce' is not one of the batches", 'PCM and PCB', 'class settings')
+      post '/api/v1/batches', params: { course_id: course.id, name: ' pcb ', academic_year: '2026-27' }, headers: auth_headers(admin)
+      expect(response).to have_http_status(:created)
+      expect(json[:data][:name]).to eq('PCB')
+    end
+
+    it 'asks to add batch names first when the class lists none' do
+      course = create(:course, location: pune, grade: class11)
+      post '/api/v1/batches', params: { course_id: course.id, name: 'PCM', academic_year: '2026-27' }, headers: auth_headers(admin)
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(json[:errors].first).to include('has no batch names yet')
+    end
+
+    it 'lets an existing batch keep a name the class does not list, until the name is changed' do
+      batch = create(:batch, course: course11, name: 'Legacy name')
+      patch "/api/v1/batches/#{batch.id}", params: { active: false }, headers: auth_headers(admin)
+      expect(response).to have_http_status(:ok)
+      patch "/api/v1/batches/#{batch.id}", params: { name: 'Elsewhere' }, headers: auth_headers(admin)
+      expect(response).to have_http_status(:unprocessable_content)
     end
 
     it 'allows the same batch name under different types' do

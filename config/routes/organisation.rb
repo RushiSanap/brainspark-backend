@@ -22,6 +22,7 @@ get 'students/facets', to: 'students#facets'
 post 'students/move', to: 'students#move'
 post 'students/promote', to: 'students#promote'
 get 'teachers', to: 'teachers#index'
+delete 'teachers/:id', to: 'teachers#destroy'
 
 get 'dashboard/admin', to: 'dashboard#admin'
 get 'dashboard/teacher', to: 'dashboard#teacher'
