@@ -366,7 +366,7 @@ Users are never hard-deleted. `DELETE /users/:id` deactivates. Usernames are uni
 id, username, name, role, email, mobile, active, must_change_password, last_login_at, created_at, photo_url,
 student: { roll_number, date_of_birth, gender, parent_name, parent_mobile, parent_email, extra_time_percent, notes,
            batch: { id, name, batch_type, academic_year, course {id,name}, grade {id,level,name}, location {id,name} } | null }   (students)
-teacher: { subject_ids, assignments: [{ subject_id, course_id }], class_count, batch_ids }                                      (teachers; batch_ids is worked out from the assignments, read only)
+teacher: { subject_ids, assignments: [{ subject_id, course_id, batch_id }], class_count, batch_ids }                                      (teachers; batch_ids is worked out from the assignments, read only)
 ```
 `photo_url` is a short-lived signed URL (about 10 minutes) or `null`.
 
@@ -376,7 +376,7 @@ teacher: { subject_ids, assignments: [{ subject_id, course_id }], class_count, b
 id, username, name, role, email, mobile, active, last_login_at, photo_url,
 student: { roll_number, parent_name, parent_mobile, extra_time_percent,
            batch {id,name,batch_type,academic_year} | null, course {id,name} | null, grade {id,level,name} | null, location {id,name} | null }
-teacher: { subject_ids, assignments: [{ subject_id, course_id }], class_count }
+teacher: { subject_ids, assignments: [{ subject_id, course_id, batch_id }], class_count }
 ```
 
 ### GET /users
@@ -996,12 +996,12 @@ Role: admin, teacher. Teachers only, same query and paging as `/users` (`q`, `ac
 
 ## Teaching assignments
 
-A teacher teaches a **subject in a class** (a class at a location, like Class 11 at Kothrud). A subject in a class has **one teacher**: the database allows one row per subject and class. A teacher can only be assigned subjects they teach (`subject_ids`), in classes where the subject is taught (the subject's classes in Organisation > Subjects). Taking a subject off a teacher removes that subject's class assignments.
+A teacher teaches a **subject in a class** (a class at a location, like Class 11 at Kothrud), or only in **one batch** of it (`batch_id`; empty means the whole class). A subject has **one teacher** for the whole class, or one per batch, never both: a whole-class row clashes with every batch of that class, a batch row only with the same batch or a whole-class row. A teacher can only be assigned subjects they teach (`subject_ids`), in classes where the subject is taught (the subject's classes in Organisation > Subjects). Taking a subject off a teacher removes that subject's class assignments.
 
-What a teacher can see follows from this: the **batches of their assigned classes that study the assigned subject** (a class without batches counts as one). That list drives the students list, exam assignment, reports, announcements to "my batches" and the teacher dashboard. It is returned as read-only `teacher.batch_ids` on a single user. The syllabus rule for teachers (Organisation > Subjects) reads the same assignments.
+What a teacher can see follows from this: the **batches of their assigned classes that study the assigned subject** (only the chosen batch for a batch assignment) (a class without batches counts as one). That list drives the students list, exam assignment, reports, announcements to "my batches" and the teacher dashboard. It is returned as read-only `teacher.batch_ids` on a single user. The syllabus rule for teachers (Organisation > Subjects) reads the same assignments.
 
 ### PUT /teachers/:id/assignments
-Role: admin. Body `{ "assignments": [{ "subject_id": 1, "course_ids": [10, 11] }] }`. Every listed subject gets exactly those classes (an empty `course_ids` clears it); subjects not listed are left alone. All or nothing. Returns the teacher (user object). Errors: `409` when another teacher already teaches that subject in one of the classes (`Physics in Class 11 · Kothrud is already taught by Meera Kulkarni.`); `422` for a subject the teacher does not teach, a class that does not study the subject, or an unknown class. Audited as `teachers.assign_classes`.
+Role: admin. Body `{ "assignments": [{ "subject_id": 1, "targets": [{ "course_id": 10, "batch_id": null }, { "course_id": 11, "batch_id": 52 }] }] }`; a target without `batch_id` is the whole class, and `"course_ids": [10, 11]` is shorthand for whole classes. Every listed subject gets exactly those targets (an empty list clears it); subjects not listed are left alone. All or nothing. Returns the teacher (user object). Errors: `409` when another teacher already teaches that subject in one of the classes or batches (`Physics in Class 11 · Kothrud · PCM is already taught by Meera Kulkarni.`); `422` for a subject the teacher does not teach, a class that does not study the subject, a batch that is not in the class or does not study the subject, the whole class and one of its batches in the same save, or an unknown class or batch. Audited as `teachers.assign_classes`.
 
 ### GET /teaching_assignments
 Role: admin, teacher (read only). The map of who teaches what, where. Query: `subject_id`, `location_id`, `grade_id`, `course_id`, `teacher_id` (one id or comma separated), `q` (subject, teacher name or username), `status` (`assigned` default, `unassigned`, `all`), `page`, `per_page` (up to 200). Rows are sorted by subject, location and class: `{ id, subject {id,name}, course {id,name,location {id,name},grade {id,level,name}}, teacher {id,name,username} | null }`. With `unassigned` or `all`, subjects a class studies that nobody teaches appear with `id: null` and `teacher: null`. A class studies the subjects of its active batches, or its own subjects when it has no batches.

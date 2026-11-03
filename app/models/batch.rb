@@ -7,6 +7,7 @@ class Batch < ApplicationRecord
   has_many :student_profiles, dependent: :restrict_with_error
   has_many :students, through: :student_profiles, source: :user
   has_many :batch_enrollments, dependent: :restrict_with_error
+  has_many :teaching_assignments, dependent: :destroy
 
   validates :name, :academic_year, presence: true
   validates :batch_type, format: { with: Course::TYPE_FORMAT }

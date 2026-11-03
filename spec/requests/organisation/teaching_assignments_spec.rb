@@ -33,8 +33,8 @@ RSpec.describe 'Teaching assignments', type: :request do
       expect(response).to have_http_status(:ok)
       expect(json[:data][:teacher][:class_count]).to eq(3)
       expect(json[:data][:teacher][:assignments]).to contain_exactly(
-        { subject_id: physics.id, course_id: k11.id }, { subject_id: physics.id, course_id: k12.id }, { subject_id: physics.id, course_id: h11.id },
-        { subject_id: chemistry.id, course_id: k11.id }
+        { subject_id: physics.id, course_id: k11.id, batch_id: nil }, { subject_id: physics.id, course_id: k12.id, batch_id: nil },
+        { subject_id: physics.id, course_id: h11.id, batch_id: nil }, { subject_id: chemistry.id, course_id: k11.id, batch_id: nil }
       )
       expect(AuditLog.where(action: 'teachers.assign_classes', auditable_id: meera.id)).to exist
     end
@@ -217,6 +217,75 @@ RSpec.describe 'Teaching assignments', type: :request do
       put_classes(meera, [{ subject_id: physics.id, course_ids: [] }])
       get '/api/v1/students', headers: auth_headers(meera)
       expect(json[:data]).to be_empty
+    end
+  end
+  describe 'assignments narrowed to a batch' do
+    let!(:pcm) { create(:batch, course: k11, name: 'PCM') }
+    let!(:pcb) { create(:batch, course: k11, name: 'PCB') }
+
+    before do
+      BatchSubject.create!(batch: pcm, subject: physics)
+      BatchSubject.create!(batch: pcb, subject: physics)
+    end
+
+    def targets(*pairs)
+      [{ subject_id: physics.id, targets: pairs.map { |course, batch| { course_id: course.id, batch_id: batch&.id } } }]
+    end
+
+    it 'gives a teacher one batch of a class and limits what they see to it' do
+      put_classes(meera, targets([k11, pcm]))
+      expect(response).to have_http_status(:ok)
+      expect(json[:data][:teacher][:assignments]).to eq([{ subject_id: physics.id, course_id: k11.id, batch_id: pcm.id }])
+      expect(meera.reload.teaching_batch_ids).to eq([pcm.id])
+    end
+
+    it 'lets two teachers share a class by batch' do
+      put_classes(meera, targets([k11, pcm]))
+      put_classes(rahul, targets([k11, pcb]))
+      expect(response).to have_http_status(:ok)
+      expect(rahul.reload.teaching_batch_ids).to eq([pcb.id])
+    end
+
+    it 'refuses a batch another teacher has and names them' do
+      put_classes(meera, targets([k11, pcm]))
+      put_classes(rahul, targets([k11, pcm]))
+      expect(response).to have_http_status(:conflict)
+      expect(json[:errors].first).to include('Physics in Class 11 · Kothrud · PCM is already taught by Meera Kulkarni')
+    end
+
+    it 'refuses a whole class when another teacher has one of its batches, and the other way round' do
+      put_classes(meera, targets([k11, pcm]))
+      put_classes(rahul, targets([k11, nil]))
+      expect(response).to have_http_status(:conflict)
+      put_classes(meera, targets([k11, nil]))
+      put_classes(rahul, targets([k11, pcb]))
+      expect(response).to have_http_status(:conflict)
+    end
+
+    it 'refuses the whole class and a batch of it for the same teacher' do
+      put_classes(meera, targets([k11, nil], [k11, pcm]))
+      expect(response).to have_http_status(:unprocessable_content)
+    end
+
+    it 'refuses a batch of another class or one that does not study the subject' do
+      other = create(:batch, course: h11, name: 'PCM')
+      BatchSubject.create!(batch: other, subject: physics)
+      put_classes(meera, targets([k11, other]))
+      expect(response).to have_http_status(:unprocessable_content)
+      put_classes(meera, [{ subject_id: chemistry.id, targets: [{ course_id: k11.id, batch_id: pcm.id }] }])
+      expect(response).to have_http_status(:unprocessable_content)
+    end
+
+    it 'moves a teacher from the whole class to one batch in one save' do
+      put_classes(meera, targets([k11, nil]))
+      put_classes(meera, targets([k11, pcm]))
+      expect(meera.teaching_assignments.pluck(:course_id, :batch_id)).to eq([[k11.id, pcm.id]])
+    end
+
+    it 'drops the assignment when the batch is deleted' do
+      put_classes(meera, targets([k11, pcm]))
+      pcm.destroy!
+      expect(meera.teaching_assignments.count).to eq(0)
     end
   end
 end

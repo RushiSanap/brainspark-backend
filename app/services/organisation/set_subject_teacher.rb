@@ -1,6 +1,7 @@
 module Organisation
   # Who teaches a subject in a class: sets the teacher (replacing whoever had it) or, with no teacher, leaves the
-  # subject in that class without one. Used by Change / Assign / Unassign in the subject teachers views.
+  # subject in that class without one. Used by Change / Assign / Unassign in the subject teachers views. This is the
+  # whole-class teacher; a teacher who only takes some batches is set from the teacher's Assign classes.
   class SetSubjectTeacher < BaseService
     Result = Struct.new(:assignment, :teacher, :changeset, keyword_init: true)
 
@@ -12,7 +13,7 @@ module Organisation
     end
 
     def call
-      current = TeachingAssignment.find_by(subject_id: @subject.id, course_id: @course.id)
+      current = TeachingAssignment.find_by(subject_id: @subject.id, course_id: @course.id, batch_id: nil)
       changeset = { "#{@subject.name} in #{TeachingError.class_label(@course)}" => [current&.teacher_id, @teacher&.id] }
       return clear(current, changeset) if @teacher.nil?
 

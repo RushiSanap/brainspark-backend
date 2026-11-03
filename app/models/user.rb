@@ -36,12 +36,14 @@ class User < ApplicationRecord
     student_profile&.batch
   end
 
-  # The batches a teacher works with: the batches of the classes they are assigned to that study the assigned subject.
+  # The batches a teacher works with: the batches of the classes they are assigned to that study the assigned subject
+  # (all of them for a whole-class assignment, or just the one batch).
   def teaching_batch_ids
     return [] unless teacher?
 
     Batch.joins(:batch_subjects)
-         .joins('INNER JOIN teaching_assignments ta ON ta.course_id = batches.course_id AND ta.subject_id = batch_subjects.subject_id')
+         .joins('INNER JOIN teaching_assignments ta ON ta.course_id = batches.course_id AND ta.subject_id = batch_subjects.subject_id ' \
+                'AND (ta.batch_id IS NULL OR ta.batch_id = batches.id)')
          .where('ta.teacher_id = ?', id).distinct.pluck(:id)
   end
 

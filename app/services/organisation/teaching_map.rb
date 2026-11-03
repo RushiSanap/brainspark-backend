@@ -2,16 +2,18 @@ module Organisation
   # Who teaches what, where: one row per subject in a class (a class at a location) with its teacher. With
   # `status: 'unassigned'` (or 'all') it also lists the subjects a class studies that nobody teaches yet.
   #   params: subject_id, location_id, grade_id, course_id, teacher_id (one value or comma separated), q, status
-  # What a class studies: the subjects of its batches (a class with batches) or its own subjects (a class without).
+  # A teacher who takes only some batches of a class has one row per batch (with `batch`); a subject with any teacher in a
+  # class does not show as unassigned. What a class studies: the subjects of its batches (a class with batches) or its own subjects (a class without).
   class TeachingMap < BaseService
     STATUSES = %w[assigned unassigned all].freeze
 
-    def self.row(subject:, course:, teacher: nil, id: nil)
+    def self.row(subject:, course:, teacher: nil, id: nil, batch: nil)
       {
         id: id,
         subject: { id: subject.id, name: subject.name },
         course: { id: course.id, name: course.name, location: { id: course.location.id, name: course.location.name },
                   grade: GradeSerializer.new(course.grade).as_json },
+        batch: batch && { id: batch.id, name: batch.name, batch_type: batch.batch_type },
         teacher: teacher && { id: teacher.id, name: teacher.name, username: teacher.username }
       }
     end
@@ -27,7 +29,9 @@ module Organisation
       rows += assigned_rows unless status == 'unassigned'
       rows += unassigned_rows if status != 'assigned'
       rows = rows.select { |r| matches_text?(r) }
-      rows.sort_by { |r| [r[:subject][:name].downcase, r[:course][:location][:name].downcase, r[:course][:grade][:level]] }
+      rows.sort_by do |r|
+        [r[:subject][:name].downcase, r[:course][:location][:name].downcase, r[:course][:grade][:level], r.dig(:batch, :name).to_s]
+      end
     end
 
     private
@@ -37,7 +41,7 @@ module Organisation
     end
 
     def assigned_scope
-      scope = TeachingAssignment.includes(:teacher, :subject, course: %i[location grade])
+      scope = TeachingAssignment.includes(:teacher, :subject, :batch, course: %i[location grade])
       scope = scope.where(subject_id: list(:subject_id)) if list(:subject_id).any?
       scope = scope.where(teacher_id: list(:teacher_id)) if list(:teacher_id).any?
       scope = scope.where(course_id: list(:course_id)) if list(:course_id).any?
@@ -47,7 +51,7 @@ module Organisation
     end
 
     def assigned_rows
-      assigned_scope.map { |a| self.class.row(subject: a.subject, course: a.course, teacher: a.teacher, id: a.id) }
+      assigned_scope.map { |a| self.class.row(subject: a.subject, course: a.course, teacher: a.teacher, id: a.id, batch: a.batch) }
     end
 
     def unassigned_rows

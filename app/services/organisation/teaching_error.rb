@@ -7,8 +7,14 @@ module Organisation
       "#{course.grade.name} · #{course.location.name}"
     end
 
-    def taken(subject, course, teacher)
-      ConflictError.new("#{subject.name} in #{class_label(course)} is already taught by #{teacher.name}.")
+    def batch_label(batch)
+      type = batch.batch_type == 'standard' ? '' : " (#{batch.batch_type.humanize})"
+      "#{batch.name}#{type}"
+    end
+
+    def taken(subject, course, teacher, batch = nil)
+      where = batch ? "#{class_label(course)} · #{batch_label(batch)}" : class_label(course)
+      ConflictError.new("#{subject.name} in #{where} is already taught by #{teacher.name}.")
     end
   end
 end

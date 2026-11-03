@@ -40,7 +40,7 @@ class UserListSerializer < BaseSerializer
   def teacher_data
     {
       subject_ids: object.teacher_subjects.map(&:subject_id),
-      assignments: object.teaching_assignments.map { |a| { subject_id: a.subject_id, course_id: a.course_id } },
+      assignments: object.teaching_assignments.map { |a| { subject_id: a.subject_id, course_id: a.course_id, batch_id: a.batch_id } },
       class_count: object.teaching_assignments.map(&:course_id).uniq.size
     }
   end

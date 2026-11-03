@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_25_100001) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_04_100001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
@@ -651,8 +651,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_25_100001) do
     t.bigint "course_id", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.bigint "batch_id"
+    t.index ["batch_id"], name: "index_teaching_assignments_on_batch_id"
     t.index ["course_id"], name: "index_teaching_assignments_on_course_id"
-    t.index ["subject_id", "course_id"], name: "index_teaching_assignments_one_teacher", unique: true
+    t.index ["subject_id", "batch_id"], name: "index_teaching_assignments_one_teacher_per_batch", unique: true, where: "(batch_id IS NOT NULL)"
+    t.index ["subject_id", "course_id"], name: "index_teaching_assignments_one_teacher_per_class", unique: true, where: "(batch_id IS NULL)"
     t.index ["subject_id"], name: "index_teaching_assignments_on_subject_id"
     t.index ["teacher_id"], name: "index_teaching_assignments_on_teacher_id"
   end
@@ -757,6 +760,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_25_100001) do
   add_foreign_key "subject_grades", "subjects"
   add_foreign_key "teacher_subjects", "subjects"
   add_foreign_key "teacher_subjects", "users", column: "teacher_id"
+  add_foreign_key "teaching_assignments", "batches"
   add_foreign_key "teaching_assignments", "courses"
   add_foreign_key "teaching_assignments", "subjects"
   add_foreign_key "teaching_assignments", "users", column: "teacher_id"
