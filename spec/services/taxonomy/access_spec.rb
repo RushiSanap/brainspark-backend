@@ -13,7 +13,7 @@ RSpec.describe Taxonomy::Access do
     teacher.teacher_subjects.create!(subject: subject)
     grades.each do |grade|
       course = Course.find_or_create_by!(location: create(:location), grade: grade)
-      TeacherBatch.create!(teacher: teacher, batch: create(:batch, course: course))
+      TeachingAssignment.new(teacher: teacher, subject: subject, course: course).save!(validate: false) # also covers a class the subject was unlinked from since
     end
   end
 
@@ -28,7 +28,7 @@ RSpec.describe Taxonomy::Access do
     expect(access.manageable_grade_ids(physics.id, [class11.id, class12.id])).to eq([class11.id, class12.id])
   end
 
-  it 'gives a teacher the subjects they teach in the classes of their batches' do
+  it 'gives a teacher the subjects they teach in the classes they are assigned' do
     teach(physics, class11)
     access = described_class.new(teacher)
     expect(access.pairs).to eq(Set[[physics.id, class11.id]])
@@ -38,12 +38,9 @@ RSpec.describe Taxonomy::Access do
     expect { access.assert!(physics.id, class12.id) }.to raise_error(CanCan::AccessDenied)
   end
 
-  it 'needs both: a subject without a batch in the class, or a class without the subject, gives nothing' do
+  it 'gives nothing for a subject without a class assignment' do
     teacher.teacher_subjects.create!(subject: physics)
     expect(described_class.new(teacher).pairs).to be_empty
-    other = create(:user, :teacher)
-    TeacherBatch.create!(teacher: other, batch: create(:batch, course: create(:course, grade: class11)))
-    expect(described_class.new(other).pairs).to be_empty
   end
 
   it 'ignores a class the subject is not taught in' do

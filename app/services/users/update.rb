@@ -1,6 +1,6 @@
 module Users
   # Updates a user. Only keys present in `attrs` are touched. Changing a student's batch keeps enrollment history.
-  # Teacher `subject_ids` / `batch_ids` (when present) replace the existing assignments. The role never changes.
+  # Teacher `subject_ids` (when present) replace the existing subjects; classes are assigned separately (teaching assignments). The role never changes.
   class Update < BaseService
     include Writing
 

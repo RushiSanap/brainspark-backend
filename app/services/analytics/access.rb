@@ -1,6 +1,6 @@
 module Analytics
   # Who may see which analytics. Admin: everything. Teacher: exams they created; lists of people are limited to students
-  # in their teacher_batches. Students never get here.
+  # in the batches of their assigned classes that study their subject. Students never get here.
   class Access
     attr_reader :user
 
@@ -27,7 +27,7 @@ module Analytics
     def people_batch_ids
       return nil if admin?
 
-      @people_batch_ids ||= TeacherBatch.where(teacher_id: user.id).pluck(:batch_id)
+      @people_batch_ids ||= user.teaching_batch_ids
     end
 
     def batch!(id)

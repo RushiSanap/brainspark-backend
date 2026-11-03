@@ -31,7 +31,7 @@ module Users
       rel
     end
 
-    PRELOADS = [{ student_profile: { batch: { course: %i[location grade] } } }, :teacher_subjects, :teacher_batches].freeze
+    PRELOADS = [{ student_profile: { batch: { course: %i[location grade] } } }, :teacher_subjects, :teaching_assignments].freeze
 
     private
 

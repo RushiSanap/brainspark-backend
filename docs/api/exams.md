@@ -15,7 +15,7 @@ Examples are copied from the request specs (`spec/requests/exams/*`). Regenerate
 | Role | Access |
 | --- | --- |
 | admin | everything |
-| teacher | only exams they created (other exams: 403, and they are hidden from the list). Parts, questions and selection scopes only inside their `teacher_subjects`; assignment only to batches in their `teacher_batches` (or students of those batches). Teachers cannot assign whole classes or locations. The roster shows only students of their batches. |
+| teacher | only exams they created (other exams: 403, and they are hidden from the list). Parts, questions and selection scopes only inside their `teacher_subjects`; assignment only to the batches they work with (the batches of the classes they are assigned to that study their subject, see Teaching assignments in organisation.md), or students of those batches. Teachers cannot assign whole classes or locations. The roster shows only students of their batches. |
 | student | nothing in this document (403) |
 
 Every mutation is written to the audit log (`exam.created`, `exam.updated`, `exam.published`, ...).
@@ -680,7 +680,7 @@ Example (`GET /api/v1/exams/2101/validation` -> HTTP 200, from the request spec;
 ## Assignment and roster
 
 ### PUT /exams/:id/assignments
-Role: admin, teacher (own exam; teachers: `batch_ids` in their `teacher_batches` and `student_ids` of students in those batches only, never `grade_ids` / `location_ids`: 403).
+Role: admin, teacher (own exam; teachers: `batch_ids` among the batches they work with and `student_ids` of students in those batches only, never `grade_ids` / `location_ids`: 403).
 Body `{ "grade_ids": [], "batch_ids": [], "student_ids": [], "location_ids": [] }`. Only the keys that are present are replaced (send `[]` to clear one kind).
 `grade_ids` are whole classes (all their batches); `location_ids` limit the class rows to those locations (one row per class and location); `batch_ids` are specific batches;
 `student_ids` are individuals (re-tests). Students are merged and de-duplicated; inactive users and non-students are rejected (422). `location_ids` without `grade_ids` is 422.

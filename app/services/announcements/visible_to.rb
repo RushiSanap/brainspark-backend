@@ -30,7 +30,7 @@ module Announcements
 
     def keys
       @keys ||= begin
-        batches = @user.student? ? Array(@user.student_profile&.batch_id) : @user.teacher_batches.pluck(:batch_id)
+        batches = @user.student? ? Array(@user.student_profile&.batch_id) : @user.teaching_batch_ids
         courses = Course.where(id: Batch.where(id: batches).select(:course_id))
         { 'batch_ids' => batches, 'location_ids' => courses.distinct.pluck(:location_id), 'grade_ids' => courses.distinct.pluck(:grade_id) }
       end

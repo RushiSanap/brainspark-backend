@@ -2,12 +2,21 @@ module Api
   module V1
     class TeachersController < ApplicationController
       before_action :require_staff!, only: :index
-      before_action :require_admin!, only: :destroy
+      before_action :require_admin!, only: %i[destroy assignments]
 
       # GET /api/v1/teachers?q=&active=&sort=&dir=&page=&per_page=
       def index
         search = params.permit(:q, :active, :sort, :dir).to_h.merge(role: 'teacher')
         render_page(Users::Search.call(params: search), UserListSerializer)
+      end
+
+      # PUT /api/v1/teachers/:id/assignments  { assignments: [{ subject_id:, course_ids: [] }] }
+      # Sets the classes the teacher teaches, for each subject listed. 409 when another teacher already has that subject in a class.
+      def assignments
+        teacher = User.find(params.expect(:id))
+        result = Organisation::SaveTeacherAssignments.call(teacher: teacher, assignments: params.permit(assignments: [:subject_id, { course_ids: [] }])[:assignments])
+        audit!('teachers.assign_classes', teacher, changeset: result.changeset)
+        render_data(User.find(teacher.id), UserSerializer)
       end
 
       # DELETE /api/v1/teachers/:id  -> deletes a teacher nothing refers to; 409 when they have work or history (deactivate then)

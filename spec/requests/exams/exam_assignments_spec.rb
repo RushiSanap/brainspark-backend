@@ -68,7 +68,7 @@ RSpec.describe 'Exam assignments and roster API', type: :request do
 
     it 'lets teachers assign only their batches and students in them (never whole classes)' do
       own = create(:xb_exam, :scheduled, creator: teacher)
-      teacher.teacher_batches.create!(batch: batch_a)
+      assign_teacher(teacher, batch_a)
       h = auth_headers(teacher)
       put "/api/v1/exams/#{own.id}/assignments", params: { batch_ids: [batch_a.id], student_ids: [in_a.first.id] }, headers: h, as: :json
       expect(response).to have_http_status(:ok)
@@ -142,7 +142,7 @@ RSpec.describe 'Exam assignments and roster API', type: :request do
     it 'shows teachers only students of their batches' do
       own = create(:xb_exam, :scheduled, creator: teacher)
       own.assignments.create!(assignable_type: 'Grade', assignable_id: grade11.id)
-      teacher.teacher_batches.create!(batch: batch_b)
+      assign_teacher(teacher, batch_b)
       get "/api/v1/exams/#{own.id}/roster", headers: auth_headers(teacher)
       expect(json[:data].pluck(:student_id)).to eq([in_b.id])
     end

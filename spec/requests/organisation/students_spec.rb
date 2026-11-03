@@ -63,7 +63,7 @@ RSpec.describe 'Students and teachers', type: :request do
       end
 
       it 'counts only a teacher\'s own students and is closed to students' do
-        teacher.teacher_batches.create!(batch: batch_a)
+        assign_teacher(teacher, batch_a)
         get '/api/v1/students/facets', headers: auth_headers(teacher)
         expect(json[:data][:batches].pluck(:id)).to eq([batch_a.id])
         expect(json[:data][:locations].pluck(:name)).to eq(['Pune'])
@@ -85,7 +85,7 @@ RSpec.describe 'Students and teachers', type: :request do
     end
 
     it 'limits teachers to their assigned batches' do
-      teacher.teacher_batches.create!(batch: batch_a)
+      assign_teacher(teacher, batch_a)
       get '/api/v1/students', headers: auth_headers(teacher)
       expect(json[:data].pluck(:name)).to eq(['In A'])
       get '/api/v1/students', params: { batch_id: batch_b.id }, headers: auth_headers(teacher)

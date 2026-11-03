@@ -10,6 +10,7 @@ class Course < ApplicationRecord
   belongs_to :grade
   has_many :batches, dependent: :restrict_with_error
   has_many :course_subjects, dependent: :destroy
+  has_many :teaching_assignments, dependent: :destroy
   has_many :subjects, through: :course_subjects
 
   before_validation :default_name

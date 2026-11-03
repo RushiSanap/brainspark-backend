@@ -7,7 +7,7 @@ module Api
       # GET /api/v1/students?q=&batch_id=&course_id=&location_id=&grade_id=&batch_type=&active=&sort=&dir=&page=&per_page=
       # Admins see every student; teachers only students in their assigned batches.
       def index
-        batch_ids = current_user.teacher? ? current_user.teacher_batches.pluck(:batch_id) : nil
+        batch_ids = current_user.teacher? ? current_user.teaching_batch_ids : nil
         search = params.permit(:q, :batch_id, :course_id, :location_id, :grade_id, :batch_type, :active, :sort, :dir)
                        .to_h.merge(role: 'student')
         render_page(Users::Search.call(params: search, batch_ids: batch_ids), UserListSerializer)
@@ -17,7 +17,7 @@ module Api
       # The values the student filters can offer: only those that have students, each narrowed by the other filters.
       # Filters take one value or several (comma separated). Teachers only count students of their own batches.
       def facets
-        batch_ids = current_user.teacher? ? current_user.teacher_batches.pluck(:batch_id) : nil
+        batch_ids = current_user.teacher? ? current_user.teaching_batch_ids : nil
         search = params.permit(:q, :batch_id, :course_id, :location_id, :grade_id, :batch_type, :active).to_h
         render json: { data: Users::StudentFacets.call(params: search, batch_ids: batch_ids) }
       end

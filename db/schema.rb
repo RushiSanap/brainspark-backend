@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_24_110001) do
+ActiveRecord::Schema[8.1].define(version: 2026_10_25_100001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
@@ -635,16 +635,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_24_110001) do
     t.index "lower((name)::text)", name: "index_target_exams_on_lower_name", unique: true
   end
 
-  create_table "teacher_batches", force: :cascade do |t|
-    t.bigint "teacher_id", null: false
-    t.bigint "batch_id", null: false
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.index ["batch_id"], name: "index_teacher_batches_on_batch_id"
-    t.index ["teacher_id", "batch_id"], name: "index_teacher_batches_on_teacher_id_and_batch_id", unique: true
-    t.index ["teacher_id"], name: "index_teacher_batches_on_teacher_id"
-  end
-
   create_table "teacher_subjects", force: :cascade do |t|
     t.bigint "teacher_id", null: false
     t.bigint "subject_id", null: false
@@ -653,6 +643,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_24_110001) do
     t.index ["subject_id"], name: "index_teacher_subjects_on_subject_id"
     t.index ["teacher_id", "subject_id"], name: "index_teacher_subjects_on_teacher_id_and_subject_id", unique: true
     t.index ["teacher_id"], name: "index_teacher_subjects_on_teacher_id"
+  end
+
+  create_table "teaching_assignments", force: :cascade do |t|
+    t.bigint "teacher_id", null: false
+    t.bigint "subject_id", null: false
+    t.bigint "course_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["course_id"], name: "index_teaching_assignments_on_course_id"
+    t.index ["subject_id", "course_id"], name: "index_teaching_assignments_one_teacher", unique: true
+    t.index ["subject_id"], name: "index_teaching_assignments_on_subject_id"
+    t.index ["teacher_id"], name: "index_teaching_assignments_on_teacher_id"
   end
 
   create_table "topics", force: :cascade do |t|
@@ -753,9 +755,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_24_110001) do
   add_foreign_key "student_profiles", "users"
   add_foreign_key "subject_grades", "grades"
   add_foreign_key "subject_grades", "subjects"
-  add_foreign_key "teacher_batches", "batches"
-  add_foreign_key "teacher_batches", "users", column: "teacher_id"
   add_foreign_key "teacher_subjects", "subjects"
   add_foreign_key "teacher_subjects", "users", column: "teacher_id"
+  add_foreign_key "teaching_assignments", "courses"
+  add_foreign_key "teaching_assignments", "subjects"
+  add_foreign_key "teaching_assignments", "users", column: "teacher_id"
   add_foreign_key "topics", "chapters"
 end

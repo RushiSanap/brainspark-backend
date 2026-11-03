@@ -49,7 +49,10 @@ class UserSerializer < BaseSerializer
   def teacher_data
     {
       subject_ids: object.teacher_subjects.map(&:subject_id),
-      batch_ids: object.teacher_batches.map(&:batch_id)
+      assignments: object.teaching_assignments.map { |a| { subject_id: a.subject_id, course_id: a.course_id } },
+      class_count: object.teaching_assignments.map(&:course_id).uniq.size,
+      # worked out from the assignments: the batches of their classes that study their subject (read only)
+      batch_ids: object.teaching_batch_ids
     }
   end
 end

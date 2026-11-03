@@ -7,8 +7,7 @@ class User < ApplicationRecord
   has_many :auth_sessions, dependent: :delete_all
   has_many :teacher_subjects, foreign_key: :teacher_id, dependent: :destroy, inverse_of: :teacher
   has_many :teaching_subjects, through: :teacher_subjects, source: :subject
-  has_many :teacher_batches, foreign_key: :teacher_id, dependent: :destroy, inverse_of: :teacher
-  has_many :teaching_batches, through: :teacher_batches, source: :batch
+  has_many :teaching_assignments, foreign_key: :teacher_id, dependent: :destroy, inverse_of: :teacher
   has_many :notifications, dependent: :delete_all
   has_one_attached :photo
 
@@ -35,5 +34,18 @@ class User < ApplicationRecord
 
   def batch
     student_profile&.batch
+  end
+
+  # The batches a teacher works with: the batches of the classes they are assigned to that study the assigned subject.
+  def teaching_batch_ids
+    return [] unless teacher?
+
+    Batch.joins(:batch_subjects)
+         .joins('INNER JOIN teaching_assignments ta ON ta.course_id = batches.course_id AND ta.subject_id = batch_subjects.subject_id')
+         .where('ta.teacher_id = ?', id).distinct.pluck(:id)
+  end
+
+  def teaching_batches
+    Batch.where(id: teaching_batch_ids)
   end
 end

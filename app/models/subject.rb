@@ -6,6 +6,7 @@ class Subject < ApplicationRecord
   has_many :course_subjects, dependent: :destroy
   has_many :batch_subjects, dependent: :destroy
   has_many :teacher_subjects, dependent: :destroy
+  has_many :teaching_assignments, dependent: :destroy
 
   validates :name, presence: true, uniqueness: { case_sensitive: false }
 

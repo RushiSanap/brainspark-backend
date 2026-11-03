@@ -2,7 +2,7 @@ module Taxonomy
   # Who may change which part of the syllabus.
   #   admin   - everything
   #   teacher - sections, chapters and topics (and copying a syllabus into a class) for the subjects they teach, in the
-  #             classes of the batches they are assigned to, where the subject is taught in that class
+  #             classes they are assigned to for that subject, where the subject is taught in that class
   #   student - nothing
   # Subjects themselves, the classes linked to them and target exams are admin only.
   class Access
@@ -20,10 +20,9 @@ module Taxonomy
       return Set.new unless teacher?
 
       @pairs ||= begin
-        subjects = user.teacher_subjects.pluck(:subject_id)
-        grades = user.teaching_batches.joins(:course).distinct.pluck('courses.grade_id')
-        taught = SubjectGrade.where(subject_id: subjects, grade_id: grades).pluck(:subject_id, :grade_id)
-        Set.new(taught)
+        assigned = user.teaching_assignments.joins(:course).distinct.pluck(:subject_id, 'courses.grade_id')
+        taught = SubjectGrade.where(subject_id: assigned.map(&:first), grade_id: assigned.map(&:last)).pluck(:subject_id, :grade_id)
+        Set.new(taught & assigned)
       end
     end
 

@@ -366,7 +366,7 @@ Users are never hard-deleted. `DELETE /users/:id` deactivates. Usernames are uni
 id, username, name, role, email, mobile, active, must_change_password, last_login_at, created_at, photo_url,
 student: { roll_number, date_of_birth, gender, parent_name, parent_mobile, parent_email, extra_time_percent, notes,
            batch: { id, name, batch_type, academic_year, course {id,name}, grade {id,level,name}, location {id,name} } | null }   (students)
-teacher: { subject_ids: [...], batch_ids: [...] }                                                                               (teachers)
+teacher: { subject_ids, assignments: [{ subject_id, course_id }], class_count, batch_ids }                                      (teachers; batch_ids is worked out from the assignments, read only)
 ```
 `photo_url` is a short-lived signed URL (about 10 minutes) or `null`.
 
@@ -376,7 +376,7 @@ teacher: { subject_ids: [...], batch_ids: [...] }                               
 id, username, name, role, email, mobile, active, last_login_at, photo_url,
 student: { roll_number, parent_name, parent_mobile, extra_time_percent,
            batch {id,name,batch_type,academic_year} | null, course {id,name} | null, grade {id,level,name} | null, location {id,name} | null }
-teacher: { subject_ids, batch_ids }
+teacher: { subject_ids, assignments: [{ subject_id, course_id }], class_count }
 ```
 
 ### GET /users
@@ -436,7 +436,8 @@ Example (`GET /api/v1/users -> HTTP 200`, from the request spec):
       "photo_url": null,
       "teacher": {
         "subject_ids": [],
-        "batch_ids": []
+        "assignments": [],
+        "class_count": 0
       }
     }
   ],
@@ -512,7 +513,7 @@ Role: admin. JSON, or `multipart/form-data` when sending a `photo`. All keys are
 | `email`, `mobile`, `active`, `must_change_password` | optional |
 | `photo` | file (JPEG, PNG or WebP, max 5 MB), multipart only |
 | Students: `batch_id`, `roll_number`, `date_of_birth` (`YYYY-MM-DD`), `gender` (`male|female|other`), `parent_name`, `parent_mobile`, `parent_email`, `extra_time_percent` (0 to 200), `notes` | `roll_number` is unique within a batch. Giving a `batch_id` opens the first batch enrollment and re-syncs exam rosters |
-| Teachers: `subject_ids`, `batch_ids` | arrays; they replace the assignments |
+| Teachers: `subject_ids` | array; replaces the teacher's subjects (taking a subject off also removes its class assignments). Classes are assigned separately, see Teaching assignments. A `batch_ids` key is ignored |
 
 Response `201` with the user object; `meta.generated_password` is present only if the server generated the password.
 
@@ -611,7 +612,7 @@ Example (`POST /api/v1/users -> HTTP 422`, from the request spec):
 ### PATCH /users/:id
 Role: admin. Same keys as create (send only what changes; `role` cannot change; `password` is ignored here, use reset_password). Extra keys: `remove_photo=true` removes the photo.
 For students, changing `batch_id` closes the open batch enrollment (sets `ended_on` to today) and opens a new one, then re-syncs exam rosters. An empty `batch_id` removes the student from their batch.
-For teachers, `subject_ids` / `batch_ids` replace the assignments when present. Use `active: true` to reactivate a user.
+For teachers, `subject_ids` replaces the subjects when present. Use `active: true` to reactivate a user.
 
 Example (`PATCH /api/v1/users/:id -> HTTP 200`, from the request spec):
 
@@ -992,6 +993,21 @@ Example (`GET /api/v1/students -> HTTP 200`, from the request spec):
 
 ### GET /teachers
 Role: admin, teacher. Teachers only, same query and paging as `/users` (`q`, `active`, `sort`, `dir`).
+
+## Teaching assignments
+
+A teacher teaches a **subject in a class** (a class at a location, like Class 11 at Kothrud). A subject in a class has **one teacher**: the database allows one row per subject and class. A teacher can only be assigned subjects they teach (`subject_ids`), in classes where the subject is taught (the subject's classes in Organisation > Subjects). Taking a subject off a teacher removes that subject's class assignments.
+
+What a teacher can see follows from this: the **batches of their assigned classes that study the assigned subject** (a class without batches counts as one). That list drives the students list, exam assignment, reports, announcements to "my batches" and the teacher dashboard. It is returned as read-only `teacher.batch_ids` on a single user. The syllabus rule for teachers (Organisation > Subjects) reads the same assignments.
+
+### PUT /teachers/:id/assignments
+Role: admin. Body `{ "assignments": [{ "subject_id": 1, "course_ids": [10, 11] }] }`. Every listed subject gets exactly those classes (an empty `course_ids` clears it); subjects not listed are left alone. All or nothing. Returns the teacher (user object). Errors: `409` when another teacher already teaches that subject in one of the classes (`Physics in Class 11 · Kothrud is already taught by Meera Kulkarni.`); `422` for a subject the teacher does not teach, a class that does not study the subject, or an unknown class. Audited as `teachers.assign_classes`.
+
+### GET /teaching_assignments
+Role: admin, teacher (read only). The map of who teaches what, where. Query: `subject_id`, `location_id`, `grade_id`, `course_id`, `teacher_id` (one id or comma separated), `q` (subject, teacher name or username), `status` (`assigned` default, `unassigned`, `all`), `page`, `per_page` (up to 200). Rows are sorted by subject, location and class: `{ id, subject {id,name}, course {id,name,location {id,name},grade {id,level,name}}, teacher {id,name,username} | null }`. With `unassigned` or `all`, subjects a class studies that nobody teaches appear with `id: null` and `teacher: null`. A class studies the subjects of its active batches, or its own subjects when it has no batches.
+
+### POST /teaching_assignments
+Role: admin. Body `{ "subject_id": 1, "course_id": 10, "teacher_id": 5 }`: makes that teacher the teacher of the subject in the class, replacing whoever had it. An empty `teacher_id` leaves the subject in that class without a teacher. Returns the row. `422` when the teacher does not teach the subject or the class does not study it. Audited as `teaching_assignments.set`.
 
 ### DELETE /teachers/:id
 Role: admin. Deletes a teacher for good, with their subject and batch assignments, sessions and notifications. Returns `204`.

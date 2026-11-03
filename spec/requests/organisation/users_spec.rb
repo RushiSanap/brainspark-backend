@@ -73,7 +73,7 @@ RSpec.describe 'Users', type: :request do
     it 'filters by role, batch, location, grade and active' do
       get '/api/v1/users', params: { role: 'teacher' }, headers: auth_headers(admin)
       expect(json[:data].pluck(:username)).to eq(['mehta'])
-      expect(json[:data].first[:teacher]).to eq(subject_ids: [], batch_ids: [])
+      expect(json[:data].first[:teacher]).to eq(subject_ids: [], assignments: [], class_count: 0)
       get '/api/v1/users', params: { batch_id: other_batch.id }, headers: auth_headers(admin)
       expect(json[:data].pluck(:username)).to eq(['ravi'])
       get '/api/v1/users', params: { location_id: course.location_id, grade_id: grade.id, active: 'true' }, headers: auth_headers(admin)
@@ -137,12 +137,11 @@ RSpec.describe 'Users', type: :request do
       expect(User.find_by(username: 'meera')).to be_nil
     end
 
-    it 'creates a teacher with subjects and batches', doc: 'users_create_teacher' do
+    it 'creates a teacher with subjects; classes are assigned separately', doc: 'users_create_teacher' do
       post '/api/v1/users', params: { role: 'teacher', name: 'Mr Rao', username: 'rao', password: 'secret12',
                                       subject_ids: [subject_a.id], batch_ids: [batch.id, other_batch.id] }, headers: auth_headers(admin)
       expect(response).to have_http_status(:created)
-      expect(json[:data][:teacher][:subject_ids]).to eq([subject_a.id])
-      expect(json[:data][:teacher][:batch_ids]).to contain_exactly(batch.id, other_batch.id)
+      expect(json[:data][:teacher]).to eq(subject_ids: [subject_a.id], assignments: [], class_count: 0, batch_ids: [])
     end
 
     it 'creates an admin' do
@@ -258,12 +257,12 @@ RSpec.describe 'Users', type: :request do
       physics = create(:subject, name: 'Physics')
       chem = create(:subject, name: 'Chem')
       t = create(:teacher_user)
-      patch "/api/v1/users/#{t.id}", params: { subject_ids: [physics.id], batch_ids: [batch.id] }, headers: auth_headers(admin)
-      expect(json[:data][:teacher]).to eq(subject_ids: [physics.id], batch_ids: [batch.id])
+      patch "/api/v1/users/#{t.id}", params: { subject_ids: [physics.id, chem.id] }, headers: auth_headers(admin)
+      expect(json[:data][:teacher][:subject_ids]).to contain_exactly(physics.id, chem.id)
+      assign_teacher(t, batch, subject: physics)
       patch "/api/v1/users/#{t.id}", params: { subject_ids: [chem.id] }, headers: auth_headers(admin)
-      expect(json[:data][:teacher]).to eq(subject_ids: [chem.id], batch_ids: [batch.id])
-      patch "/api/v1/users/#{t.id}", params: { batch_ids: [] }, headers: auth_headers(admin), as: :json
-      expect(json[:data][:teacher]).to eq(subject_ids: [chem.id], batch_ids: [])
+      expect(json[:data][:teacher]).to eq(subject_ids: [chem.id], assignments: [], class_count: 0, batch_ids: []) # Physics took its class with it
+      expect(AuditLog.where(action: 'users.update', auditable_id: t.id).last.changeset).to include('teacher.assignments_removed' => [1, 0])
     end
 
     it 'replaces and removes the photo' do

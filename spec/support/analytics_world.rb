@@ -4,7 +4,11 @@
 #
 # Outcome codes per question: C correct (+4), W wrong (-1), U unattempted (0). Question keys: Q1 A, Q2 B, Q3 C, Q4 D,
 # Q5 numerical 42 (a wrong numerical answer is 41).
+require_relative 'teaching_helpers'
+
 class AnalyticsWorld
+  include TeachingHelpers
+
   KEYS = %w[A B C D].freeze
   BATCH_KEYS = %i[a b c].freeze
   MARKS = { 'C' => 4, 'W' => -1, 'U' => 0 }.freeze
@@ -106,7 +110,7 @@ class AnalyticsWorld
       b: create(:batch, course: pune_course, name: 'Batch B', batch_type: 'integrated'),
       c: create(:batch, course: mumbai_course, name: 'Batch C', batch_type: 'standard')
     }
-    TeacherBatch.create!(teacher: @teacher, batch: @batches[:a])
+    assign_teacher(@teacher, @batches[:a])
   end
 
   def build_exam

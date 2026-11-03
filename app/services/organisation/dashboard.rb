@@ -30,7 +30,7 @@ module Organisation
     end
 
     def teacher_stats
-      batch_ids = @user.teacher_batches.pluck(:batch_id)
+      batch_ids = @user.teaching_batch_ids
       subject_ids = @user.teacher_subjects.pluck(:subject_id)
       {
         students: { total: active_students(batch_ids).count, active: active_students(batch_ids).count },

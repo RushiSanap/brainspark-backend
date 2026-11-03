@@ -1,7 +1,7 @@
 module Exams
   # Server-side permission rules for the exam builder.
   #   admin   - everything
-  #   teacher - only exams they created; subjects limited to teacher_subjects; batches/students limited to teacher_batches
+  #   teacher - only exams they created; subjects limited to teacher_subjects; batches/students limited to the batches of their assigned classes that study their subject
   #   student - nothing
   class Access
     attr_reader :user
@@ -39,7 +39,7 @@ module Exams
     def batch_ids
       return nil if admin?
 
-      @batch_ids ||= user.teacher_batches.pluck(:batch_id)
+      @batch_ids ||= user.teaching_batch_ids
     end
 
     def assert_subjects!(ids)

@@ -18,7 +18,7 @@ RSpec.describe 'Taxonomy for teachers', type: :request do
     [physics, chemistry].each { |s| Taxonomy::Save.call(record: s, attributes: {}, grade_ids: [class11.id, class12.id]) }
     # teaches Physics, in Class 11 only
     teacher.teacher_subjects.create!(subject: physics)
-    TeacherBatch.create!(teacher: teacher, batch: create(:batch, course: create(:course, grade: class11)))
+    TeachingAssignment.create!(teacher: teacher, subject: physics, course: create(:course, grade: class11))
   end
 
   let(:headers) { auth_headers(teacher) }

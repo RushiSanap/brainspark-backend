@@ -12,10 +12,10 @@ Status codes: `401` not signed in, `403` not allowed, `404` unknown record, `409
 | Role | Exams | People lists (students, rank list, drill-down, monitor, objections) | Aggregates (summary, breakdown, heat map) |
 | --- | --- | --- | --- |
 | admin | every exam | everybody | everything |
-| teacher | only exams they created (`403` otherwise) | only students in their `teacher_batches` | whole exam (the totals are not limited to their batches) |
+| teacher | only exams they created (`403` otherwise) | only students in the batches they work with (batches of their assigned classes that study their subject) | whole exam (the totals are not limited to their batches) |
 | student | never (`403`) | never | never |
 
-Batch, student and attendance reports for a teacher: the batch/student must be one of their `teacher_batches` and only exams they created count.
+Batch, student and attendance reports for a teacher: the batch/student must be one of the batches they work with and only exams they created count.
 Every check is server side.
 
 ## Common concepts

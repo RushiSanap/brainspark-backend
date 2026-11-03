@@ -100,7 +100,12 @@ if teacher.new_record?
   teacher.assign_attributes(name: 'Meera Kulkarni', role: 'teacher', password: 'teacher123', email: 'meera@example.com')
   teacher.save!
   teacher.teaching_subjects = subjects.values_at('Physics', 'Chemistry')
-  teacher.teaching_batches = batches.first(3)
+  # teaches both in the classes of the first few batches, where the subject is taught
+  courses = Course.where(id: batches.first(3).map(&:course_id)).includes(:grade).to_a
+  assignments = %w[Physics Chemistry].map do |name|
+    { subject_id: subjects[name].id, course_ids: courses.select { |c| SubjectGrade.exists?(subject_id: subjects[name].id, grade_id: c.grade_id) }.map(&:id) }
+  end
+  Organisation::SaveTeacherAssignments.call(teacher: teacher, assignments: assignments)
 end
 
 first_names = %w[Aarav Vihaan Ananya Isha Kabir Riya Rohan Saanvi Arjun Diya Yash Myra Neel Tara Om Sara Kunal Meher Pranav Jiya]

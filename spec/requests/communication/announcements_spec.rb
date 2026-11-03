@@ -112,7 +112,7 @@ RSpec.describe 'Announcements', type: :request do
     end
 
     it 'shows teachers announcements for their batches, plus their own with scope=all' do
-      teacher.teacher_batches.create!(batch: batch_pune)
+      assign_teacher(teacher, batch_pune)
       mine = create(:announcement, title: 'Mine', author: teacher, audience: { 'location_ids' => [mumbai.id] }, expires_at: 1.hour.ago)
       get '/api/v1/announcements', headers: auth_headers(teacher)
       expect(json[:data].pluck(:title)).to contain_exactly('Everyone', 'Pune', 'Class 11')

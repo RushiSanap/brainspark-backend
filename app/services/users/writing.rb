@@ -78,7 +78,20 @@ module Users
 
     def replace_teacher_links(user)
       replace_links(user, :subject_ids, Subject, :teacher_subjects, :subject_id, 'subject')
-      replace_links(user, :batch_ids, Batch, :teacher_batches, :batch_id, 'batch')
+      drop_assignments_of_removed_subjects(user)
+    end
+
+    # A subject taken off a teacher takes its class assignments with it.
+    def drop_assignments_of_removed_subjects(user)
+      return unless attrs_has?(:subject_ids)
+
+      stale = user.teaching_assignments.where.not(subject_id: user.teacher_subjects.select(:subject_id))
+      count = stale.count
+      return if count.zero?
+
+      stale.destroy_all
+      user.association(:teaching_assignments).reset
+      @changeset['teacher.assignments_removed'] = [count, 0]
     end
 
     def replace_links(user, key, model, association_name, column, label) # rubocop:disable Metrics/ParameterLists

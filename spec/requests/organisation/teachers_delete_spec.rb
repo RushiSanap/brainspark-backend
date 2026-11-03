@@ -7,15 +7,14 @@ RSpec.describe 'Deleting a teacher', type: :request do
   describe 'DELETE /api/v1/teachers/:id' do
     it 'deletes a teacher nothing refers to, with their subject and batch links' do
       batch = create(:batch)
-      teacher.teacher_subjects.create!(subject: create(:subject))
-      TeacherBatch.create!(teacher: teacher, batch: batch)
+      assign_teacher(teacher, batch)
 
       delete "/api/v1/teachers/#{teacher.id}", headers: auth_headers(admin)
 
       expect(response).to have_http_status(:no_content)
       expect(User.exists?(teacher.id)).to be(false)
       expect(TeacherSubject.where(teacher_id: teacher.id)).not_to exist
-      expect(TeacherBatch.where(teacher_id: teacher.id)).not_to exist
+      expect(TeachingAssignment.where(teacher_id: teacher.id)).not_to exist
       expect(Batch.exists?(batch.id)).to be(true)
       expect(AuditLog.where(action: 'teachers.delete')).to exist
     end
