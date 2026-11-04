@@ -60,7 +60,7 @@ RSpec.describe 'POST /api/v1/questions/:id/duplicate', type: :request do
     expect(Question.find(json[:data][:id]).created_by_id).to eq(teacher.id)
     other = create(:user, :teacher)
     duplicate(as: other)
-    expect(response).to have_http_status(:forbidden)
+    expect(response).to have_http_status(:not_found)
   end
 
   it 'refuses a question whose topic is archived' do

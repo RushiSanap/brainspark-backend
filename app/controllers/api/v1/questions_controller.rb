@@ -11,13 +11,13 @@ module Api
 
       # GET /questions
       def index
-        search = Questions::Search.new(params)
+        search = Questions::Search.new(params, user: current_user)
         render_page(search.sorted.includes(*LIST_INCLUDES), QuestionSerializer, editable_subject_ids: editable_subject_ids)
       end
 
       # GET /questions/facets
       def facets
-        render json: { data: Questions::Facets.call(Questions::Search.new(params)) }
+        render json: { data: Questions::Facets.call(Questions::Search.new(params, user: current_user)) }
       end
 
       # GET /questions/tagging_queue?upload_batch=&mine=true&current_id=
@@ -159,7 +159,8 @@ module Api
       private
 
       def load_question
-        @question = Question.find(params.expect(:id))
+        # a teacher cannot reach a question of a subject they do not teach (404, as if it did not exist)
+        @question = Questions::Access.visible(current_user, Question.all).find(params.expect(:id))
       end
 
       def question_params

@@ -29,14 +29,15 @@ RSpec.describe 'Question actions', type: :request do
       expect(incomplete.reload).to be_draft
     end
 
-    it 'checks teacher subject assignment' do
+    it 'does not reach a question of a subject the teacher does not teach' do
       post "/api/v1/questions/#{question.id}/mark_ready", headers: auth_headers(teacher)
-      expect(response).to have_http_status(:forbidden)
+      expect(response).to have_http_status(:not_found)
     end
   end
 
   describe 'POST /questions/:id/flag_review' do
-    it 'flags with a reason, for any staff member' do
+    it 'flags with a reason, for any staff member who can see the question' do
+      teacher.teacher_subjects.create!(subject: question.subject)
       post "/api/v1/questions/#{question.id}/flag_review", params: { reason: 'Key looks wrong' }, headers: auth_headers(teacher)
       expect(response).to have_http_status(:ok)
       expect(json[:data]).to include(status: 'needs_review', review_reason: 'Key looks wrong')
@@ -80,7 +81,7 @@ RSpec.describe 'Question actions', type: :request do
 
     it 'limits teachers to their subjects' do
       post "/api/v1/questions/#{question.id}/archive", headers: auth_headers(teacher)
-      expect(response).to have_http_status(:forbidden)
+      expect(response).to have_http_status(:not_found)
       teacher.teacher_subjects.create!(subject: question.subject)
       post "/api/v1/questions/#{question.id}/archive", headers: auth_headers(teacher)
       expect(response).to have_http_status(:ok)
@@ -133,9 +134,9 @@ RSpec.describe 'Question actions', type: :request do
       expect(json[:data][:ocr_status]).to eq('pending')
     end
 
-    it 'checks teacher subject assignment' do
+    it 'does not reach a question of a subject the teacher does not teach' do
       post "/api/v1/questions/#{question.id}/ocr", headers: auth_headers(teacher)
-      expect(response).to have_http_status(:forbidden)
+      expect(response).to have_http_status(:not_found)
     end
   end
 end

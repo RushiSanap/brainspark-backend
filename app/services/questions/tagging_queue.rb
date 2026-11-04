@@ -10,7 +10,7 @@ module Questions
     end
 
     def scope
-      scope = Question.where(status: 'draft')
+      scope = Questions::Access.visible(@user, Question.where(status: 'draft'))
       scope = scope.where(created_by_id: @user.id) if @mine
       scope = scope.where('? = ANY (questions.tags)', "#{Questions::Input::BATCH_PREFIX}#{@batch}") if @batch
       scope.order(:id)

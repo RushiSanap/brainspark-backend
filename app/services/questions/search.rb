@@ -12,7 +12,9 @@ module Questions
 
     attr_reader :params
 
-    def initialize(params)
+    # `user` limits the result to the questions they may see (a teacher: their subjects only).
+    def initialize(params, user:)
+      @user = user
       @params = params.respond_to?(:to_unsafe_h) ? params.to_unsafe_h.with_indifferent_access : params.to_h.with_indifferent_access
     end
 
@@ -23,7 +25,7 @@ module Questions
 
     def filtered
       @filtered ||= begin
-        scope = Question.all
+        scope = Access.visible(@user, Question.all)
         scope = taxonomy(scope)
         scope = attributes(scope)
         scope = relations(scope)

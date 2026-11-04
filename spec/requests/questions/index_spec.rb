@@ -165,14 +165,14 @@ RSpec.describe 'Question bank listing and facets', type: :request do
       expect(response).to have_http_status(:ok)
     end
 
-    it 'is readable by teachers with can_edit per subject, but not by students' do
+    it 'is readable by teachers for their own subjects, but not by students' do
       teacher.teacher_subjects.create!(subject: q1.subject)
       get '/api/v1/questions', headers: auth_headers(teacher)
       expect(response).to have_http_status(:ok)
       expect(json[:data].find { |r| r[:id] == q1.id }[:can_edit]).to be(true)
       other = create(:question)
       get '/api/v1/questions', params: { ids: [other.id] }, headers: auth_headers(teacher)
-      expect(json[:data].first[:can_edit]).to be(false)
+      expect(json[:data]).to be_empty
 
       get '/api/v1/questions', headers: auth_headers(create(:user, :student))
       expect(response).to have_http_status(:forbidden)

@@ -149,7 +149,7 @@ RSpec.describe 'Questions create / update', type: :request do
 
     it 'enforces teacher subject assignment' do
       patch "/api/v1/questions/#{question.id}", params: { difficulty: 'easy' }, headers: auth_headers(teacher)
-      expect(response).to have_http_status(:forbidden)
+      expect(response).to have_http_status(:not_found)
       teacher.teacher_subjects.create!(subject: question.subject)
       patch "/api/v1/questions/#{question.id}", params: { difficulty: 'easy' }, headers: auth_headers(teacher)
       expect(response).to have_http_status(:ok)

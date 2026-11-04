@@ -38,6 +38,7 @@ RSpec.describe 'Question detail, versions, preview and duplicates', type: :reque
     end
 
     it 'includes OCR text and suggestions for review' do
+      teacher.teacher_subjects.create!(subject: question.subject)
       question.current_version.update!(ocr_text: "Which is a gas?\n(A) Iron\n(B) H2O vapour\n(C) Gold")
       get "/api/v1/questions/#{question.id}", headers: auth_headers(teacher)
       expect(response).to have_http_status(:ok)
@@ -57,6 +58,7 @@ RSpec.describe 'Question detail, versions, preview and duplicates', type: :reque
 
   describe 'GET /api/v1/questions/:id/versions' do
     it 'lists all versions, newest first' do
+      teacher.teacher_subjects.create!(subject: question.subject)
       Questions::Update.call(question: question, user: admin, attrs: { solution_text: 'Second' })
       get "/api/v1/questions/#{question.id}/versions", headers: auth_headers(teacher)
       expect(response).to have_http_status(:ok)

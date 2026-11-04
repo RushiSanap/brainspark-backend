@@ -7,11 +7,13 @@ are in `docs/ARCHITECTURE.md`. Taxonomy endpoints are in `docs/api/taxonomy.md`.
 
 | Action | Admin | Teacher | Student |
 | --- | --- | --- | --- |
-| Browse, search, facets, detail, versions, preview, duplicates, tagging queue | yes | yes (whole bank) | 403 |
-| Create, duplicate, edit, bulk upload, answer-key import, mark ready, archive/unarchive, re-run OCR | yes | only for subjects in their `teacher_subjects` (else 403) | 403 |
-| Flag for review | yes | yes, any question | 403 |
+| Browse, search, facets, detail, versions, preview, duplicates, tagging queue | yes (every subject) | only questions of subjects in their `teacher_subjects`: any class, any author, drafts included. A question of another subject is 404, a list or facet count leaves it out | 403 |
+| Create, duplicate, edit, bulk upload, answer-key import, mark ready, archive/unarchive, re-run OCR | yes | only for subjects in their `teacher_subjects` (any other question is 404 as it is not visible to them) | 403 |
+| Flag for review | yes | yes, any question they can see | 403 |
 | Delete | yes (if never used) | only their own, never-used questions in their subjects | 403 |
 | Bulk update | yes | per question, same subject rule (failures are reported per id) | 403 |
+
+A teacher with no subjects assigned sees an empty bank. An admin who also teaches (`also_teaches`) is still an admin: every subject is visible; the web app only narrows their list to their own subjects by default (an optional filter they can remove).
 
 All mutations are audited (`question.created`, `question.updated`, ...).
 
