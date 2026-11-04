@@ -16,7 +16,7 @@ class TeachingAssignment < ApplicationRecord
   def teacher_teaches_subject
     return if teacher.nil? || subject.nil?
 
-    errors.add(:base, 'Only teachers can be assigned') unless teacher.teacher?
+    errors.add(:base, 'Only teachers can be assigned') unless teacher.teaches?
     errors.add(:subject, "is not one of #{teacher.name}'s subjects") unless teacher.teacher_subjects.exists?(subject_id: subject_id)
   end
 

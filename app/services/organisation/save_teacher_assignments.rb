@@ -14,7 +14,7 @@ module Organisation
     end
 
     def call
-      raise UnprocessableError, 'Only teachers can be assigned to classes.' unless @teacher.teacher?
+      raise UnprocessableError, 'Only teachers (or admins who also teach) can be assigned to classes.' unless @teacher.teaches?
 
       changeset = {}
       ActiveRecord::Base.transaction do

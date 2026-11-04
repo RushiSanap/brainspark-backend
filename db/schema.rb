@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_04_100001) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_04_110001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
@@ -685,6 +685,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_04_100001) do
     t.datetime "last_login_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.boolean "also_teaches", default: false, null: false
     t.index "lower((username)::text)", name: "index_users_on_lower_username", unique: true
     t.index ["role"], name: "index_users_on_role"
   end

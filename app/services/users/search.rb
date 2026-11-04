@@ -36,9 +36,14 @@ module Users
     private
 
     def filter_basic(rel)
-      rel = rel.where(users: { role: @params[:role] }) if @params[:role].present?
+      rel = filter_role(rel) if @params[:role].present?
       rel = rel.where(users: { active: ActiveModel::Type::Boolean.new.cast(@params[:active]) }) if @params[:active].present?
       rel
+    end
+
+    # `teacher` means everyone who teaches: teachers and admins who also teach
+    def filter_role(rel)
+      @params[:role].to_s == 'teacher' ? rel.merge(User.teaching) : rel.where(users: { role: @params[:role] })
     end
 
     def filter_org(rel)

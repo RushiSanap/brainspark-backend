@@ -14,7 +14,8 @@ class UserSerializer < BaseSerializer
       photo_url: FileUrl.for(object.photo)
     }
     data[:student] = student_data if object.student? && object.student_profile
-    data[:teacher] = teacher_data if object.teacher?
+    data[:also_teaches] = object.also_teaches if object.admin?
+    data[:teacher] = teacher_data if object.teaches?
     data
   end
 

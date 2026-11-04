@@ -47,8 +47,15 @@ module Users
         @changeset['student.batch_id'] = [previous, profile.batch_id] if changed
         changed
       else
-        replace_teacher_links(@user) if @user.teacher?
+        write_teaching
         false
+      end
+    end
+
+    # Subjects of a teacher (or of an admin who also teaches); an admin who stops teaching loses them
+    def write_teaching
+      if @user.teaches? then replace_teacher_links(@user)
+      elsif @user.admin? then clear_teaching(@user)
       end
     end
 

@@ -3,7 +3,7 @@ module Api
     class UsersController < ApplicationController
       CSV_TYPE = 'text/csv'.freeze
       PERMITTED = %i[role name username password email mobile active must_change_password roll_number date_of_birth gender parent_name
-                     parent_mobile parent_email extra_time_percent notes batch_id].freeze
+                     parent_mobile parent_email extra_time_percent notes batch_id also_teaches].freeze
 
       before_action :require_admin!
       before_action :set_user, only: %i[show update destroy reset_password enrollments]

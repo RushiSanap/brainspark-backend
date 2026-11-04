@@ -35,7 +35,7 @@ module Organisation
     end
 
     def teacher(id)
-      user = User.find_by(id: id, role: 'teacher') || raise(UnprocessableError, 'Choose a teacher.')
+      user = User.teaching.find_by(id: id) || raise(UnprocessableError, 'Choose a teacher.')
       unless user.teacher_subjects.exists?(subject_id: @subject.id)
         raise UnprocessableError, "#{user.name} does not teach #{@subject.name}. Add the subject to the teacher first."
       end

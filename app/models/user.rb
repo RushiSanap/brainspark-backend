@@ -17,7 +17,10 @@ class User < ApplicationRecord
   validates :email, format: { with: URI::MailTo::EMAIL_REGEXP }, allow_blank: true
 
   scope :active, -> { where(active: true) }
+  before_validation { self.also_teaches = false unless admin? }
+
   scope :staff, -> { where(role: %w[admin teacher]) }
+  scope :teaching, -> { where(role: 'teacher').or(where(role: 'admin', also_teaches: true)) }
 
   def self.find_by_username(username)
     find_by('lower(username) = ?', username.to_s.strip.downcase)
@@ -30,6 +33,9 @@ class User < ApplicationRecord
   def staff? = admin? || teacher?
   def admin? = role_admin?
   def teacher? = role_teacher?
+
+  # A teacher, or an admin who also teaches (`also_teaches`): who can be given subjects and class assignments.
+  def teaches? = teacher? || (admin? && also_teaches)
   def student? = role_student?
 
   def batch
@@ -39,7 +45,7 @@ class User < ApplicationRecord
   # The batches a teacher works with: the batches of the classes they are assigned to that study the assigned subject
   # (all of them for a whole-class assignment, or just the one batch).
   def teaching_batch_ids
-    return [] unless teacher?
+    return [] unless teaches?
 
     Batch.joins(:batch_subjects)
          .joins('INNER JOIN teaching_assignments ta ON ta.course_id = batches.course_id AND ta.subject_id = batch_subjects.subject_id ' \

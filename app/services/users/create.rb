@@ -56,7 +56,7 @@ module Users
         profile = write_student(user)
         AssignBatch.call(profile: profile, batch: find_batch(@attrs['batch_id']))
         @changeset['student.batch_id'] = [nil, profile.batch_id] if profile.batch_id
-      elsif user.teacher?
+      elsif user.teaches?
         replace_teacher_links(user)
       end
     end

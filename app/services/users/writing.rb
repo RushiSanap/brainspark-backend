@@ -1,7 +1,7 @@
 module Users
   # Shared by Users::Create and Users::Update: applies user, student-profile, teacher-link and photo attributes.
   module Writing
-    USER_FIELDS = %w[name username email mobile active must_change_password].freeze
+    USER_FIELDS = %w[name username email mobile active must_change_password also_teaches].freeze
     PROFILE_FIELDS = %w[roll_number date_of_birth gender parent_name parent_mobile parent_email extra_time_percent notes].freeze
     GENDERS = %w[male female other].freeze
     PHOTO_TYPES = %w[image/jpeg image/png image/webp].freeze
@@ -79,6 +79,19 @@ module Users
     def replace_teacher_links(user)
       replace_links(user, :subject_ids, Subject, :teacher_subjects, :subject_id, 'subject')
       drop_assignments_of_removed_subjects(user)
+    end
+
+    # An admin who stops teaching loses their subjects and class assignments; the admin account stays.
+    def clear_teaching(user)
+      subjects = user.teacher_subjects.count
+      assignments = user.teaching_assignments.count
+      return if subjects.zero? && assignments.zero?
+
+      user.teaching_assignments.destroy_all
+      user.teacher_subjects.destroy_all
+      user.association(:teaching_assignments).reset
+      user.association(:teacher_subjects).reset
+      @changeset['teacher.cleared'] = [subjects + assignments, 0]
     end
 
     # A subject taken off a teacher takes its class assignments with it.
