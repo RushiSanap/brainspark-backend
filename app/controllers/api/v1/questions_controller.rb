@@ -84,6 +84,12 @@ module Api
         render json: { data: matches.map { |m| { similarity: m.similarity, question: list_row(m.question) } } }
       end
 
+      # POST /questions/ocr_preview  (multipart: image) -> { data: { status, ocr_text, suggestion } }
+      # Reads the text of an image that is not saved yet, so the form can fill in the question as soon as the image is attached.
+      def ocr_preview
+        render json: { data: Questions::OcrPreview.call(file: params.expect(:image)) }
+      end
+
       # POST /questions/:id/ocr  (re-runs text extraction in the background)
       def ocr
         Questions::Access.assert_write!(current_user, @question.subject_id)

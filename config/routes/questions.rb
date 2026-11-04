@@ -7,6 +7,7 @@ resources :questions, only: %i[index show create update destroy] do
     post :bulk_delete
     post :bulk_upload
     post :answer_key_import
+    post :ocr_preview
   end
   member do
     get :versions

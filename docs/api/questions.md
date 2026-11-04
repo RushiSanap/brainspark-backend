@@ -34,6 +34,7 @@ All mutations are audited (`question.created`, `question.updated`, ...).
   All image URLs are short-lived signed URLs.
 * **OCR**: after an image is uploaded, `QuestionOcrJob` runs Tesseract in the background. `ocr_status`: `pending` -> `done` | `failed` | `unavailable`
   (Tesseract missing, or no image). The text is stored as `ocr_text` and, only when `question_text` is still empty, a LaTeX-converted stem is suggested as `question_text`.
+* **Live read before saving**: `POST /questions/ocr_preview` (multipart `image`, staff) reads an image that is not saved yet and returns `{ data: { status, ocr_text, suggestion: { stem, options: [{label, body_text}] } } }` (`status` is `done`, `failed` or `unavailable`; nothing is stored). The question form calls it as soon as an image is attached. `422` when the file is not an image or is over 15 MB.
   Students always see the image unless `display_mode` is `text` or `both`.
 * **Upload batch**: bulk uploads get a token. It is stored as a hidden `batch:<token>` tag (no schema change). It never appears in `tags`; the list rows expose it as `upload_batch`.
 

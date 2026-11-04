@@ -22,9 +22,14 @@ module Questions
 
     # Suggestions for the review screen: stem and detected options, converted with the LaTeX heuristics.
     def self.suggestion(version)
-      return nil if version.ocr_text.blank?
+      suggestion_for(version.ocr_text)
+    end
 
-      parsed = Ocr::Parser.call(version.ocr_text)
+    # The same suggestion for text that is not stored on a version yet (the live read of an image being attached).
+    def self.suggestion_for(text)
+      return nil if text.blank?
+
+      parsed = Ocr::Parser.call(text)
       { stem: Ocr::LatexHeuristics.call(parsed.stem),
         options: parsed.options.map { |o| { label: o.label, body_text: Ocr::LatexHeuristics.call(o.text) } } }
     end
