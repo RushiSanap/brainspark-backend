@@ -8,7 +8,7 @@ are in `docs/ARCHITECTURE.md`. Taxonomy endpoints are in `docs/api/taxonomy.md`.
 | Action | Admin | Teacher | Student |
 | --- | --- | --- | --- |
 | Browse, search, facets, detail, versions, preview, duplicates, tagging queue | yes | yes (whole bank) | 403 |
-| Create, edit, bulk upload, answer-key import, mark ready, archive/unarchive, re-run OCR | yes | only for subjects in their `teacher_subjects` (else 403) | 403 |
+| Create, duplicate, edit, bulk upload, answer-key import, mark ready, archive/unarchive, re-run OCR | yes | only for subjects in their `teacher_subjects` (else 403) | 403 |
 | Flag for review | yes | yes, any question | 403 |
 | Delete | yes (if never used) | only their own, never-used questions in their subjects | 403 |
 | Bulk update | yes | per question, same subject rule (failures are reported per id) | 403 |
@@ -831,6 +831,10 @@ Returns `[]` when the question has no text yet (wait for OCR). Each item: `{ "si
   ]
 }
 ```
+
+## POST /questions/:id/duplicate
+
+Role: admin; teacher for subjects in their `teacher_subjects` (else `403`). Copies the question as a **new draft** (never Ready) and returns it like `GET /questions/:id` with `201`. The copy keeps the topic, classes, target exams, difficulty, source, year, tags (the `batch:` upload marker is dropped), question text, display and option settings, numeric answer key, solution text and image, and reference images. It does **not** get the question image (so no text reading either), the options (texts and images) or the correct options; add those on the copy. Its version note is `Duplicate of Q-<id>`. `422` when the question's topic, chapter, section or subject is archived. Audited as `question.duplicated` with `source_id`.
 
 ## Actions
 

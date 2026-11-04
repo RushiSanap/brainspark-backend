@@ -14,6 +14,7 @@ resources :questions, only: %i[index show create update destroy] do
     get :preview
     get :duplicates
     post :ocr
+    post :duplicate
     post :mark_ready
     post :flag_review
     post :archive

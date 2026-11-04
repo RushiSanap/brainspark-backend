@@ -2,7 +2,8 @@ module Api
   module V1
     class QuestionsController < ApplicationController
       before_action :require_staff!
-      before_action :load_question, only: %i[show update destroy versions preview duplicates ocr mark_ready flag_review archive unarchive]
+      before_action :load_question,
+                    only: %i[show update destroy versions preview duplicates duplicate ocr mark_ready flag_review archive unarchive]
 
       LIST_INCLUDES = [:subject, :section, :chapter, :topic, :target_exams, :question_grades, :created_by,
                        { current_version: { question_image_attachment: :blob } }].freeze
@@ -88,6 +89,13 @@ module Api
       # Reads the text of an image that is not saved yet, so the form can fill in the question as soon as the image is attached.
       def ocr_preview
         render json: { data: Questions::OcrPreview.call(file: params.expect(:image)) }
+      end
+
+      # POST /questions/:id/duplicate -> the new draft (without the question image, options and correct options)
+      def duplicate
+        copy = Questions::Duplicate.call(question: @question, user: current_user)
+        audit!('question.duplicated', copy, metadata: { source_id: @question.id })
+        render_detail(copy, status: :created)
       end
 
       # POST /questions/:id/ocr  (re-runs text extraction in the background)
