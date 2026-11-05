@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_04_110001) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_04_120001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
@@ -504,7 +504,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_04_110001) do
     t.datetime "archived_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "code", limit: 6, null: false
     t.index ["chapter_id"], name: "index_questions_on_chapter_id"
+    t.index ["code"], name: "index_questions_on_code", unique: true
     t.index ["created_by_id"], name: "index_questions_on_created_by_id"
     t.index ["difficulty"], name: "index_questions_on_difficulty"
     t.index ["section_id"], name: "index_questions_on_section_id"

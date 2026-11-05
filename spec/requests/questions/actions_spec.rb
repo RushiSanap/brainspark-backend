@@ -97,6 +97,33 @@ RSpec.describe 'Question actions', type: :request do
       expect(AuditLog.where(action: 'question.deleted').count).to eq(1)
     end
 
+    it 'deletes a Ready question that was never used in an exam' do
+      question.update!(status: 'ready')
+      delete "/api/v1/questions/#{question.id}", headers: headers
+      expect(response).to have_http_status(:no_content)
+      expect(Question.exists?(question.id)).to be(false)
+    end
+
+    it 'refuses a Ready question that was used in an exam, until it is archived; an archived used one is refused for good' do
+      question.update!(status: 'ready', usage_count: 1)
+      delete "/api/v1/questions/#{question.id}", headers: headers
+      expect(response).to have_http_status(:conflict)
+      expect(json[:errors].first).to include('Archive it instead')
+
+      post "/api/v1/questions/#{question.id}/archive", headers: headers
+      delete "/api/v1/questions/#{question.id}", headers: headers
+      expect(response).to have_http_status(:conflict)
+      expect(Question.exists?(question.id)).to be(true)
+    end
+
+    it 'never deletes an archived question that was used in an exam' do
+      question.update!(status: 'archived', usage_count: 2)
+      delete "/api/v1/questions/#{question.id}", headers: headers
+      expect(response).to have_http_status(:conflict)
+      expect(json[:errors].first).to eq('This question has been used in an exam and cannot be deleted.')
+      expect(Question.exists?(question.id)).to be(true)
+    end
+
     it 'refuses a question used in an exam (409) and a question with usage_count' do
       question.update!(usage_count: 1)
       delete "/api/v1/questions/#{question.id}", headers: headers

@@ -30,7 +30,9 @@ RSpec.describe 'Dashboards', type: :request do
       section = topic.chapter.section
       base = { subject: section.subject, section: section, chapter: topic.chapter, topic: topic }
       ids = base.to_h { |k, v| ["#{k}_id", v.id] }
-      %w[draft draft ready].each { |status| Question.insert_all([ids.merge('status' => status)]) }
+      %w[draft draft ready].each do |status|
+        Question.insert_all([ids.merge('status' => status, 'code' => "Q#{SecureRandom.alphanumeric(5).upcase}")]) # rubocop:disable Rails/SkipsModelValidations
+      end
       create_exam(status: 'draft')
       create_exam(status: 'published', window_start_at: 1.day.from_now, hard_login_at: 1.day.from_now + 10.minutes,
                   hard_end_at: 1.day.from_now + 3.hours)

@@ -133,12 +133,11 @@ module Api
         render json: { data: { updated_ids: result.updated_ids, failed: result.failed } }
       end
 
-      # POST /questions/bulk_delete { ids: [], archive_if_used: false }
+      # POST /questions/bulk_delete { ids: [] }
       def bulk_delete
-        result = Questions::BulkDestroy.call(user: current_user, ids: params.require(:ids),
-                                             archive_if_used: ActiveModel::Type::Boolean.new.cast(params[:archive_if_used]))
-        audit!('question.bulk_deleted', nil, metadata: { deleted_ids: result.deleted_ids, archived_ids: result.archived_ids })
-        render json: { data: { deleted_ids: result.deleted_ids, archived_ids: result.archived_ids, failed: result.failed } }
+        result = Questions::BulkDestroy.call(user: current_user, ids: params.require(:ids))
+        audit!('question.bulk_deleted', nil, metadata: { deleted_ids: result.deleted_ids })
+        render json: { data: { deleted_ids: result.deleted_ids, failed: result.failed } }
       end
 
       # POST /questions/bulk_upload (multipart: files[] + shared defaults)

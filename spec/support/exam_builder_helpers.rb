@@ -8,7 +8,8 @@ module ExamBuilderHelpers
     rows = counts.flat_map do |difficulty, n|
       Array.new(n) do
         { topic_id: topic.id, chapter_id: chapter.id, section_id: chapter.section_id, subject_id: chapter.section.subject_id, nature: 'objective',
-          answer_type: answer_type, difficulty: difficulty.to_s, status: 'ready', ocr_status: 'done', created_at: now, updated_at: now }
+          answer_type: answer_type, difficulty: difficulty.to_s, status: 'ready', ocr_status: 'done', code: "Q#{SecureRandom.alphanumeric(5).upcase}",
+          created_at: now, updated_at: now }
       end
     end
     return [] if rows.empty?

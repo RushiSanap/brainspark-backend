@@ -6,7 +6,7 @@ class ExamQuestionSerializer < BaseSerializer
     eq = object
     q = eq.question
     {
-      exam_question_id: eq.id, position: eq.position, part: { id: eq.exam_part_id, name: eq.exam_part.name },
+      exam_question_id: eq.id, question_code: q.code, position: eq.position, part: { id: eq.exam_part_id, name: eq.exam_part.name },
       locked: eq.locked, source: eq.source, rule_key: eq.rule_key, marks: eq.marks.to_f, negative_marks: eq.negative_marks.to_f,
       marks_overridden: eq.marks_overridden, key_overridden: eq.key_override.present?,
       question: StudentQuestionSerializer.new(eq.question_version, exam_question: eq, number: eq.position,

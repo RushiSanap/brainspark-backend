@@ -119,14 +119,14 @@ module Questions
       scope
     end
 
-    # Every word must appear in the question text, OCR text, tags or source.
+    # Every word must appear in the question text, OCR text, tags, source or code.
     def text_search(scope)
       terms = params[:q].to_s.split.first(8)
       terms.each do |term|
         like = "%#{Question.sanitize_sql_like(term)}%"
         scope = scope.where(
           'questions.current_version_id IN (SELECT id FROM question_versions WHERE question_text ILIKE :l OR ocr_text ILIKE :l) ' \
-          "OR questions.source ILIKE :l OR array_to_string(questions.tags, ' ') ILIKE :l OR questions.id = :id",
+          "OR questions.source ILIKE :l OR questions.code ILIKE :l OR array_to_string(questions.tags, ' ') ILIKE :l OR questions.id = :id",
           l: like, id: term.match?(/\A\d{1,9}\z/) ? term.to_i : 0
         )
       end

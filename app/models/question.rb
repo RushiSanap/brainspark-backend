@@ -20,10 +20,16 @@ class Question < ApplicationRecord
   has_many :exam_questions, dependent: :restrict_with_error
   has_many :bookmarks, dependent: :destroy
 
+  CODE_PATTERN = /\AQ[A-Z0-9]{5}\z/
+  MAX_CODE_ATTEMPTS = 10
+
+  before_validation :generate_code, on: :create, unless: :code
   before_validation :sync_hierarchy_from_topic
   # current_version_id is a foreign key to question_versions: release it before the versions are destroyed.
   before_destroy :detach_current_version, prepend: true
   validate :nature_matches_answer_type
+  validates :code, format: { with: CODE_PATTERN }, uniqueness: true
+  attr_readonly :code
 
   # Questions that can go into an online exam.
   scope :usable_in_exams, -> { where(status: 'ready', nature: 'objective').where.not(answer_type: 'subjective') }
@@ -38,6 +44,15 @@ class Question < ApplicationRecord
   end
 
   private
+
+  # "Q" + 5 random letters/digits (e.g. Q7K2XA), unique across questions. Retries on a clash, as Product#generate_master_id does.
+  def generate_code
+    MAX_CODE_ATTEMPTS.times do
+      candidate = "Q#{SecureRandom.alphanumeric(5).upcase}"
+      return self.code = candidate unless Question.exists?(code: candidate)
+    end
+    raise ActiveRecord::RecordNotSaved, "Could not generate a question code after #{MAX_CODE_ATTEMPTS} attempts"
+  end
 
   def detach_current_version
     update_columns(current_version_id: nil) if current_version_id # rubocop:disable Rails/SkipsModelValidations

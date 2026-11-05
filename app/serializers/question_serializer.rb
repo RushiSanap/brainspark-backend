@@ -7,6 +7,7 @@ class QuestionSerializer < BaseSerializer
     version = object.current_version
     {
       id: object.id,
+      code: object.code,
       status: object.status,
       review_reason: object.review_reason,
       tags: visible_tags,

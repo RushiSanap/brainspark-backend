@@ -849,7 +849,7 @@ All return `{ "data": <question detail> }` unless noted.
 | `POST /questions/:id/archive` | admin, teacher (assigned) | sets `archived` |
 | `POST /questions/:id/unarchive` | admin, teacher (assigned) | back to `ready` if complete, otherwise `draft`; 422 if not archived |
 | `POST /questions/:id/ocr` | admin, teacher (assigned) | re-runs text extraction in the background; 202 with the list row (`ocr_status: pending`) |
-| `DELETE /questions/:id` | admin; teacher own | 204. **409** if the question was ever used in an exam (use archive), 403 for a teacher's non-own question |
+| `DELETE /questions/:id` | admin; teacher own | 204. **409** if the question was ever used in an exam (archive it instead), 403 for a teacher's non-own question |
 
 ```json
 {
@@ -1101,16 +1101,15 @@ Rows that cannot be applied are returned in `errors`; the others are applied.
 
 `POST /api/v1/questions/bulk_delete`: delete many questions at once. Admin: any question. Teacher: only their own questions in their assigned subjects. Student: 403.
 
-Body: `{ "ids": [1, 2, 3], "archive_if_used": false }` (at most 500 ids).
+Body: `{ "ids": [1, 2, 3] }` (at most 500 ids).
 
 Each question is handled on its own, so one failure does not block the rest. A question that was ever used in an exam is never
-deleted (past exams and results depend on it). With `archive_if_used: true` such questions are archived instead.
+deleted (past exams and results depend on it); any other question can be, Ready ones included.
 
 ```json
 {
   "data": {
     "deleted_ids": [1, 2],
-    "archived_ids": [],
     "failed": [
       { "id": 3, "reason": "in_use", "errors": ["This question has been used in an exam and cannot be deleted. Archive it instead."] }
     ]
@@ -1118,5 +1117,5 @@ deleted (past exams and results depend on it). With `archive_if_used: true` such
 }
 ```
 
-`failed[].reason` is `in_use` (used in an exam; retry with `archive_if_used: true`), `forbidden` (not your question or subject) or `not_found`.
+`failed[].reason` is `in_use` (used in an exam), `forbidden` (not your question or subject) or `not_found`.
 The call is audited as `question.bulk_deleted`. A single question can also be removed with `DELETE /questions/:id` (409 when it was used).
