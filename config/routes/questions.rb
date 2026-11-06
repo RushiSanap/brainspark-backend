@@ -8,6 +8,8 @@ resources :questions, only: %i[index show create update destroy] do
     post :bulk_upload
     post :answer_key_import
     post :ocr_preview
+    get :bulk_template
+    post :bulk_import
   end
   member do
     get :versions
@@ -19,5 +21,14 @@ resources :questions, only: %i[index show create update destroy] do
     post :flag_review
     post :archive
     post :unarchive
+  end
+end
+
+# Bulk uploads kept for download: the history list, the sheet, the ZIP of images and a report of what each row became.
+resources :question_uploads, only: %i[index] do
+  member do
+    get :sheet
+    get :images
+    get :report
   end
 end

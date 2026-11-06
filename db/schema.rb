@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_04_120001) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_05_100001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
@@ -456,6 +456,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_04_120001) do
     t.index ["target_exam_id"], name: "index_question_target_exams_on_target_exam_id"
   end
 
+  create_table "question_uploads", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "token", null: false
+    t.string "kind", default: "template", null: false
+    t.integer "total_rows", default: 0, null: false
+    t.integer "created_count", default: 0, null: false
+    t.jsonb "result", default: [], null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["token"], name: "index_question_uploads_on_token", unique: true
+    t.index ["user_id", "created_at"], name: "index_question_uploads_on_user_id_and_created_at"
+    t.index ["user_id"], name: "index_question_uploads_on_user_id"
+  end
+
   create_table "question_versions", force: :cascade do |t|
     t.bigint "question_id", null: false
     t.integer "version_number", null: false
@@ -738,6 +752,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_04_120001) do
   add_foreign_key "question_options", "question_versions"
   add_foreign_key "question_target_exams", "questions"
   add_foreign_key "question_target_exams", "target_exams"
+  add_foreign_key "question_uploads", "users"
   add_foreign_key "question_versions", "questions"
   add_foreign_key "question_versions", "users", column: "created_by_id"
   add_foreign_key "questions", "chapters"

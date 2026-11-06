@@ -18,9 +18,14 @@ module Users
     }.freeze
     Row = Struct.new(:number, :cells, keyword_init: true)
 
-    def initialize(file:)
+    # required / aliases / max_rows / noun let another sheet (the question template) reuse the reading and row numbering.
+    def initialize(file:, required: REQUIRED, aliases: ALIASES, max_rows: MAX_ROWS, noun: 'student')
       super()
       @file = file
+      @required = required
+      @aliases = aliases
+      @max_rows = max_rows
+      @noun = noun
     end
 
     def call
@@ -61,22 +66,22 @@ module Users
       raise UnprocessableError, 'The file is empty.' if table.empty?
 
       headers = table.first.map { |h| normalise_header(h) }
-      missing = REQUIRED - headers
+      missing = @required - headers
       raise UnprocessableError, "Missing column(s): #{missing.join(', ')}. Download the template for the expected layout." if missing.any?
 
       rows = table.each_with_index.drop(1).filter_map do |cells, index|
         values = headers.zip(cells).to_h { |h, v| [h, cell(v)] }.except('')
         Row.new(number: index + 1, cells: values) if values.values.any?(&:present?)
       end
-      raise UnprocessableError, 'The file has no student rows.' if rows.empty?
-      raise UnprocessableError, "A file can contain at most #{MAX_ROWS} students." if rows.size > MAX_ROWS
+      raise UnprocessableError, "The file has no #{@noun} rows." if rows.empty?
+      raise UnprocessableError, "A file can contain at most #{@max_rows} #{@noun.pluralize}." if rows.size > @max_rows
 
       rows
     end
 
     def normalise_header(header)
       key = header.to_s.strip.downcase.gsub(/[^a-z0-9]+/, '_').gsub(/\A_+|_+\z/, '')
-      ALIASES.fetch(key, key)
+      @aliases.fetch(key, key)
     end
 
     def cell(value)

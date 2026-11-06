@@ -5,7 +5,7 @@ module Taxonomy
     COLUMNS = { subject: :subject_id, section: :section_id, chapter: :chapter_id, topic: :topic_id }.freeze
     EMPTY = { total: 0, ready: 0, draft: 0, needs_review: 0, archived: 0 }.freeze
 
-    def self.for(level, scope: Question.all)
+    def self.for(level, scope: Question.listed)
       column = COLUMNS.fetch(level)
       result = Hash.new { EMPTY }
       scope.group(column, :status).count.each do |(id, status), n|

@@ -2,7 +2,9 @@ class Question < ApplicationRecord
   string_enum :nature, %w[objective subjective]
   string_enum :answer_type, %w[single multiple numerical subjective]
   string_enum :difficulty, %w[easy medium hard]
-  string_enum :status, %w[draft ready needs_review archived]
+  # `imported` is internal: a row of a template upload waiting for its owner to decide Draft or Ready. It is never listed, counted or
+  # offered as a status anywhere (see `listed`).
+  string_enum :status, %w[draft ready needs_review archived imported]
   string_enum :ocr_status, %w[pending done failed unavailable]
 
   belongs_to :subject
@@ -33,6 +35,7 @@ class Question < ApplicationRecord
 
   # Questions that can go into an online exam.
   scope :usable_in_exams, -> { where(status: 'ready', nature: 'objective').where.not(answer_type: 'subjective') }
+  scope :listed, -> { where.not(status: 'imported') }
   scope :for_subject, ->(ids) { ids.present? ? where(subject_id: ids) : all }
 
   def accuracy

@@ -25,7 +25,7 @@ module Questions
 
     def filtered
       @filtered ||= begin
-        scope = Access.visible(@user, Question.all)
+        scope = Access.visible(@user, Question.listed)
         scope = taxonomy(scope)
         scope = attributes(scope)
         scope = relations(scope)

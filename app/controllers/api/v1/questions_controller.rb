@@ -20,15 +20,13 @@ module Api
         render json: { data: Questions::Facets.call(Questions::Search.new(params, user: current_user)) }
       end
 
-      # GET /questions/tagging_queue?upload_batch=&mine=true&current_id=
+      # GET /questions/tagging_queue?upload_batch=&uploader_id=&current_id=   (the review page: one upload of one person)
       def tagging_queue
-        queue = Questions::TaggingQueue.new(user: current_user, upload_batch: params[:upload_batch], mine: truthy?(params[:mine]),
-                                            current_id: params[:current_id])
-        pagy, records = pagy(queue.scope.includes(*LIST_INCLUDES), limit: (params[:per_page].presence || 50).to_i,
-                                                                   page: (params[:page].presence || 1).to_i)
-        rows = records.each_with_index.map { |q, i| list_row(q).merge(position: pagy.offset + i + 1) }
-        render json: { data: rows,
-                       meta: { page: pagy.page, per_page: pagy.limit, total: pagy.count, pages: pagy.pages, queue: queue.call } }
+        raise UnprocessableError, 'Choose an upload to review.' if params[:upload_batch].blank?
+
+        assert_own_queue!
+        render_queue(Questions::TaggingQueue.new(user: current_user, upload_batch: params[:upload_batch], uploader_id: params[:uploader_id],
+                                                 current_id: params[:current_id]))
       end
 
       # GET /questions/:id
@@ -140,6 +138,28 @@ module Api
         render json: { data: { deleted_ids: result.deleted_ids, failed: result.failed } }
       end
 
+      # GET /questions/bulk_template -> the CSV staff fill in
+      def bulk_template
+        send_data Questions::BulkTemplate.csv, type: 'text/csv', filename: 'brainspark-question-upload-template.csv',
+                                               disposition: 'attachment'
+      end
+
+      # POST /questions/bulk_import  multipart: file (CSV/XLSX), images_zip, dry_run (true|false)
+      # Checks the sheet (dry_run) or imports it: all or nothing. Imported questions are held back until their owner decides.
+      def bulk_import
+        dry_run = truthy?(params[:dry_run])
+        result = Questions::TemplateImport.call(user: current_user, file: params[:file], images_zip: params[:images_zip],
+                                                dry_run: dry_run)
+        return render_import_errors(result) unless result.ok?
+
+        unless dry_run
+          audit!('question.template_imported', result.upload,
+                 metadata: { count: result.questions.size, upload_batch: result.upload.token,
+                             filename: params.expect(:file).original_filename })
+        end
+        render json: { data: import_payload(result, dry_run) }, status: dry_run ? :ok : :created
+      end
+
       # POST /questions/bulk_upload (multipart: files[] + shared defaults)
       def bulk_upload
         result = Questions::BulkUpload.call(user: current_user, files: params[:files], defaults: bulk_defaults)
@@ -173,6 +193,35 @@ module Api
 
       def list_row(question)
         QuestionSerializer.new(question, editable_subject_ids: editable_subject_ids).as_json
+      end
+
+      def render_queue(queue)
+        pagy, records = pagy(queue.scope.includes(*LIST_INCLUDES), limit: (params[:per_page].presence || 50).to_i,
+                                                                   page: (params[:page].presence || 1).to_i)
+        rows = records.each_with_index.map { |q, i| list_row(q).merge(position: pagy.offset + i + 1) }
+        render json: { data: rows,
+                       meta: { page: pagy.page, per_page: pagy.limit, total: pagy.count, pages: pagy.pages, queue: queue.call } }
+      end
+
+      # Only an admin may open somebody else's review queue.
+      def assert_own_queue!
+        return if params[:uploader_id].blank? || current_user.admin? || params[:uploader_id].to_i == current_user.id
+
+        raise CanCan::AccessDenied
+      end
+
+      def render_import_errors(result)
+        count = result.row_errors.size
+        summary = "#{count} of #{result.total_rows} #{'row'.pluralize(result.total_rows)} #{count == 1 ? 'has' : 'have'} errors."
+        render json: { errors: ["#{summary} Nothing was saved. Fix the rows listed in row_errors and upload again."],
+                       row_errors: result.row_errors, total_rows: result.total_rows, warnings: result.warnings },
+               status: :unprocessable_content
+      end
+
+      def import_payload(result, dry_run)
+        questions = dry_run ? result.questions.map { |q| q.except(:question_id, :code) } : result.questions
+        { dry_run: dry_run, total_rows: result.total_rows, valid_count: questions.size, created_count: dry_run ? 0 : questions.size,
+          upload_id: result.upload&.id, upload_batch: result.upload&.token, warnings: result.warnings, questions: questions }
       end
 
       def truthy?(value)

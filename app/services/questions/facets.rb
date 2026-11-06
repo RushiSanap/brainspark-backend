@@ -18,7 +18,7 @@ module Questions
         total: @scope.count,
         difficulty: tally(:difficulty, Question.difficulties.keys),
         answer_type: tally(:answer_type, Question.answer_types.keys),
-        status: tally(:status, Question.statuses.keys),
+        status: tally(:status, Question.statuses.keys - %w[imported]),
         target_exams: target_exams,
         level: level.to_s,
         children: children(level)

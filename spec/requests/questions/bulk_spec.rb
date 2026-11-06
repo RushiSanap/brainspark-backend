@@ -121,9 +121,15 @@ RSpec.describe 'Question bulk operations', type: :request do
       expect(json[:meta][:queue]).to eq(total: 3, current_id: ids[1], position: 2, previous_id: ids[0], next_id: ids[2])
     end
 
-    it 'supports mine=true, drops saved questions and paginates' do
-      create(:question, topic: topic, created_by: create(:user, :admin))
-      get '/api/v1/questions/tagging_queue', params: { mine: true }, headers: headers
+    it 'needs an upload, keeps to one person, and drops saved questions and paginates' do
+      get '/api/v1/questions/tagging_queue', headers: headers
+      expect(response).to have_http_status(:unprocessable_content)
+
+      other = create(:user, :admin)
+      create(:question, topic: topic, created_by: other)
+      get '/api/v1/questions/tagging_queue', params: { upload_batch: batch.upload_batch }, headers: auth_headers(other)
+      expect(json[:data]).to be_empty
+      get '/api/v1/questions/tagging_queue', params: { upload_batch: batch.upload_batch, uploader_id: admin.id }, headers: auth_headers(other)
       expect(json[:data].pluck(:id)).to eq(ids)
 
       Questions::Update.call(question: Question.find(ids[0]), user: admin,
@@ -135,8 +141,16 @@ RSpec.describe 'Question bulk operations', type: :request do
       expect(json[:meta][:queue]).to include(total: 2, previous_id: nil, next_id: ids[1])
     end
 
+    it 'does not let a teacher open another person\'s queue' do
+      teacher.teacher_subjects.create!(subject: topic.chapter.section.subject)
+      get '/api/v1/questions/tagging_queue', params: { upload_batch: batch.upload_batch, uploader_id: admin.id }, headers: auth_headers(teacher)
+      expect(response).to have_http_status(:forbidden)
+      get '/api/v1/questions/tagging_queue', params: { upload_batch: batch.upload_batch }, headers: auth_headers(teacher)
+      expect(json[:data]).to be_empty
+    end
+
     it 'is forbidden for students' do
-      get '/api/v1/questions/tagging_queue', headers: auth_headers(create(:user, :student))
+      get '/api/v1/questions/tagging_queue', params: { upload_batch: batch.upload_batch }, headers: auth_headers(create(:user, :student))
       expect(response).to have_http_status(:forbidden)
     end
   end

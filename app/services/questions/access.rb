@@ -22,11 +22,13 @@ module Questions
 
     # Restricts a question relation to those the user may see. Admin: everything. Teacher: only the subjects assigned to
     # them (every class, any author, drafts included). Anyone else: nothing.
+    # An imported question (waiting for its owner's decision) is visible only to its owner and to admins.
     def visible(user, scope)
       return scope if user.admin?
       return scope.none unless user.teacher?
 
-      scope.where(subject_id: user.teacher_subjects.select(:subject_id))
+      mine = scope.where(subject_id: user.teacher_subjects.select(:subject_id))
+      mine.where.not(status: 'imported').or(mine.where(created_by_id: user.id))
     end
 
     # Restricts a question relation to those the user may edit.

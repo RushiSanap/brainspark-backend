@@ -80,10 +80,24 @@ RSpec.describe 'Question helper services' do
       expect(info).to include(total: 2, position: 2, previous_id: first.id, next_id: third.id)
     end
 
-    it 'filters by owner and batch' do
-      expect(described_class.new(user: admin, mine: true).scope.pluck(:id)).to eq([first.id, second.id, third.id])
-      expect(described_class.new(user: admin).scope.pluck(:id).size).to eq(4)
-      expect(described_class.new(user: admin, upload_batch: 'b2').scope.pluck(:id)).to eq([other.id])
+    it 'is one upload of one person' do
+      expect(described_class.new(user: admin, upload_batch: nil).scope).to be_empty
+      expect(described_class.new(user: admin, upload_batch: 'b1').scope.pluck(:id)).to eq([first.id, second.id, third.id])
+      expect(described_class.new(user: admin, upload_batch: 'b2').scope).to be_empty
+      expect(described_class.new(user: admin, upload_batch: 'b2', uploader_id: other.created_by_id).scope.pluck(:id)).to eq([other.id])
+    end
+
+    it 'ignores uploader_id for a teacher' do
+      teacher = create(:user, :teacher)
+      expect(described_class.new(user: teacher, upload_batch: 'b2', uploader_id: other.created_by_id).scope).to be_empty
+    end
+
+    it 'holds the rows of a template upload only until they are decided' do
+      QuestionUpload.create!(user: admin, token: 't1', kind: 'template')
+      held = create(:question, status: 'imported', created_by: admin, tags: ['batch:t1'])
+      create(:question, status: 'draft', created_by: admin, tags: ['batch:t1'])
+      create(:question, status: 'ready', created_by: admin, tags: ['batch:t1'])
+      expect(described_class.new(user: admin, upload_batch: 't1').scope.pluck(:id)).to eq([held.id])
     end
 
     it 'handles an empty queue' do

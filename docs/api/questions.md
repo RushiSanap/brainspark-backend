@@ -1119,3 +1119,40 @@ deleted (past exams and results depend on it); any other question can be, Ready 
 
 `failed[].reason` is `in_use` (used in an exam), `forbidden` (not your question or subject) or `not_found`.
 The call is audited as `question.bulk_deleted`. A single question can also be removed with `DELETE /questions/:id` (409 when it was used).
+
+## Bulk upload by template, the upload history and the review queue
+
+A spreadsheet of questions plus a ZIP of the images it names. Check first, then import; nothing is saved until the whole file is valid.
+Staff only (a teacher may only use their own subjects).
+
+### GET /questions/bulk_template
+Downloads the CSV template (`brainspark-question-upload-template.csv`). Columns: `subject, class, section, chapter, topic, question_text,
+image_file, answer_type, option_a..option_f, correct_answer, difficulty, target_exams, source, year, tags, solution_text`, and two sample rows.
+Names are matched ignoring capitals and extra spaces down to the topic (`class` is a name such as `Class 11` or a number). `question_text` or
+`image_file` is required. For single and multiple: fill `option_a`… in order, or leave them empty when the options are inside the image;
+`correct_answer` is `B` or `A,C`. Numerical: `correct_answer` is the number. Subjective: no key.
+
+### POST /questions/bulk_import
+Multipart: `file` (CSV or XLSX, 5 MB, at most **100** questions), `images_zip` (required, a .zip; `image_file` is matched by base name,
+ignoring capitals and folders; each image up to 15 MB), `dry_run` (`true` checks only).
+Success (200 for a check, 201 for an import): `{ data: { dry_run, total_rows, valid_count, created_count, upload_id, upload_batch, warnings,
+questions: [{ row, question_id, code, topic_path, answer_type, image, question_text }] } }` (no `question_id`/`code` on a check). `warnings` lists
+ZIP images no row uses. Any bad row: **422** `{ errors: [summary], row_errors: [{ row, name, messages }], total_rows, warnings }` and nothing is saved.
+
+Imported questions get the internal status **`imported`**: they are held back from `GET /questions` and its facets and counts, the dashboards,
+taxonomy counts, duplicate checks and the exam builder, for everyone. Only their owner and admins can read one by id (404 for anyone else), and
+the review page (below) lists them. The owner decides each one with `PATCH /questions/:id { status: "draft" | "ready" }` (ready needs a key and a
+target exam); there is no bulk decision. Audited as `question.template_imported`.
+
+### GET /question_uploads
+History of uploads (template and screenshot). Query: `tab=recent` (last 7 days) or `history`, `from`, `to` (dates), `page`, `per_page`,
+`user_id` (admins only). A teacher gets their own uploads, an admin everyone's. Each row: `id, token, kind (template|screenshots), sheet_filename,
+images_zip_filename, total_rows, created_count, awaiting_count (still held back, or still drafts for screenshots), uploaded_at,
+uploaded_by { id, name, email }`. `meta` adds `past_week` and `recent_to_review` (uploads of the last 7 days with something left to decide).
+
+### GET /question_uploads/:id/sheet, /images, /report
+The kept sheet, the kept ZIP, and a CSV report (sheet row, question code, topic, image, status now). Owner or admin; otherwise 404.
+
+### GET /questions/tagging_queue (the Draft review page)
+Now `upload_batch` is required (422 without it) and the queue is one person's: the current user's, or, for admins only, `uploader_id`
+(403 for a teacher naming someone else). It holds that upload's `imported` and `draft` questions, oldest first. The `mine` switch is gone.

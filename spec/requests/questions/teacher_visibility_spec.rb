@@ -50,8 +50,9 @@ RSpec.describe 'Which questions a teacher can see', type: :request do
     expect(ids).to be_empty
   end
 
-  it 'keeps the tagging queue to their subjects' do
-    get '/api/v1/questions/tagging_queue', headers: auth_headers(teacher)
+  it 'keeps the review queue to their own questions of their subjects' do
+    [physics_draft, biology_draft].each { |q| q.update!(created_by: teacher, tags: ['batch:b1']) }
+    get '/api/v1/questions/tagging_queue', params: { upload_batch: 'b1' }, headers: auth_headers(teacher)
     expect(ids).to eq([physics_draft.id])
   end
 

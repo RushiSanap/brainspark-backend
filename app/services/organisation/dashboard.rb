@@ -23,7 +23,7 @@ module Organisation
         locations: Location.where(active: true).count,
         classes: Course.where(active: true).count,
         batches: Batch.where(active: true).count,
-        questions_by_status: question_counts(Question.all),
+        questions_by_status: question_counts(Question.listed),
         exams_by_phase: exam_counts(Exam.all),
         unread_notifications: @user.notifications.unread.count
       }
@@ -36,7 +36,7 @@ module Organisation
         students: { total: active_students(batch_ids).count, active: active_students(batch_ids).count },
         batches: batch_ids.size,
         subjects: subject_ids.size,
-        questions_by_status: question_counts(Question.where(subject_id: subject_ids)),
+        questions_by_status: question_counts(Question.listed.where(subject_id: subject_ids)),
         exams_by_phase: exam_counts(Exam.where(creator_id: @user.id)),
         unread_notifications: @user.notifications.unread.count
       }

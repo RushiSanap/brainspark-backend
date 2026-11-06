@@ -18,7 +18,10 @@ module Questions
       rows = @texts.flat_map { |text| Question.connection.select_rows(sql(text)) }
       rows = best_scores(rows)
       questions = Question.where(id: rows.map(&:first)).index_by(&:id)
-      rows.filter_map { |id, score| questions[id.to_i] && Match.new(question: questions[id.to_i], similarity: score.to_f.round(3)) }
+      rows.filter_map do |id, score|
+        question = questions[id.to_i]
+        question && !question.imported? && Match.new(question: question, similarity: score.to_f.round(3))
+      end
     end
 
     private

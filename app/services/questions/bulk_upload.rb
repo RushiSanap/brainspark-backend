@@ -28,6 +28,8 @@ module Questions
                                           extra_tags: ["#{Questions::Input::BATCH_PREFIX}#{token}"])
         { id: question.id, filename: upload.filename, sequence: index + 1 }
       end
+      QuestionUpload.create!(user: @user, token: token, kind: 'screenshots', total_rows: created.size, created_count: created.size,
+                             result: created.map { |c| { sequence: c[:sequence], id: c[:id], filename: c[:filename] } })
       Result.new(upload_batch: token, created: created)
     end
 

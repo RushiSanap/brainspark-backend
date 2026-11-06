@@ -3,8 +3,10 @@ module Questions
   class Create < BaseService
     STATUSES = %w[draft ready].freeze
 
-    def initialize(user:, attrs:, extra_tags: [], enqueue_ocr: true)
+    # hold: true saves the question with the internal `imported` status (a template upload row waiting for its owner's decision).
+    def initialize(user:, attrs:, extra_tags: [], enqueue_ocr: true, hold: false)
       super()
+      @hold = hold
       @user = user
       @input = Questions::Input.new(attrs)
       @extra_tags = extra_tags
@@ -69,7 +71,7 @@ module Questions
         question.save!
         Questions::Taggings.sync(question, target_exam_ids: meta[:target_exam_ids], grade_ids: meta[:grade_ids])
         version = Questions::Versioning.create!(question: question, content: content, user: @user, change_note: @input.change_note)
-        question.update!(current_version: version, status: status)
+        question.update!(current_version: version, status: @hold ? 'imported' : status)
       end
       question.reload
     end
