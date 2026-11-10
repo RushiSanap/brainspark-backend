@@ -32,3 +32,11 @@ resources :question_uploads, only: %i[index] do
     get :report
   end
 end
+
+# Downloads of questions: spreadsheet + images (upload template format) or PDF, made in the background and kept for 30 days.
+resources :question_downloads, only: %i[index create] do
+  member do
+    get :file
+    post :retry
+  end
+end

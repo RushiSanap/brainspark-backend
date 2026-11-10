@@ -14,3 +14,8 @@ result_publisher:
   class: 'ResultPublisherJob'
   queue: default
   description: Publishes results whose publish time has arrived.
+question_download_cleanup:
+  cron: '17 3 * * *'
+  class: 'QuestionDownloadCleanupJob'
+  queue: default
+  description: Removes the files of question downloads kept for more than 30 days.

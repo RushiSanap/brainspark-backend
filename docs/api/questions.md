@@ -1156,3 +1156,36 @@ The kept sheet, the kept ZIP, and a CSV report (sheet row, question code, topic,
 ### GET /questions/tagging_queue (the Draft review page)
 Now `upload_batch` is required (422 without it) and the queue is one person's: the current user's, or, for admins only, `uploader_id`
 (403 for a teacher naming someone else). It holds that upload's `imported` and `draft` questions, oldest first. The `mine` switch is gone.
+
+## Downloading questions
+
+Two formats, made in the background and kept for 30 days. Staff only; a teacher's file holds only their own subjects, and held-back
+(`imported`) questions are never in it. At most **500** questions per download.
+
+### POST /question_downloads
+Body: `{ kind: "template" | "pdf", include_answer_key: true, filters: { ...the Questions page filters } }`. `filters` takes the same keys as
+`GET /questions` (`status[]`, `subject_id`/`subject_ids`, `section_id`, `chapter_id`, `topic_id`, `grade_id`, `difficulty[]`, `q`, ...); the
+questions are the ones that list would show. 422 when nothing matches, when more than 500 match, or for an unknown `kind`.
+Returns **201** with the row (status `preparing`). `summary` is readable ("Ready · Physics · Class 11").
+
+* `template`: a ZIP holding `questions.xlsx` (the upload template's columns) and `images.zip` (question images named `<code>.<ext>`, the
+  names the sheet's `image_file` uses). Both can be uploaded again as they are (`POST /questions/bulk_import`). Option, reference and solution
+  images are not in the template, so not exported.
+* `pdf`: A4, each question as a student sees it, with its code and difficulty. A question prints as its image **or** its typed text,
+  never both: an image question as the image, a text question as the text, and one set to show both as the image (a question missing the
+  one it is set to prints the other). Options print under it, with their images when they have one. Images are printed on a pure white
+  background (the off-white paper of a scan is lifted to white; dark marks are unchanged). No solutions. `include_answer_key` (PDF only, **default true**) prints each question's answer right under it (subjective
+  questions have none); send `false` for a paper without answers. Typed maths is printed as typed;
+  characters outside the standard Western set print as `?`.
+
+### GET /question_downloads?user_id=&page=&per_page=
+A teacher gets their own downloads, an admin everyone's (`user_id` narrows to one person). Row: `id, kind, status (preparing | ready | failed |
+expired), filename, question_count, summary, include_answer_key, error, created_at, expires_at, created_by { id, name, email }`.
+
+### GET /question_downloads/:id/file
+The file, when `status` is `ready` (404 otherwise, and for anyone but the owner and admins).
+
+### POST /question_downloads/:id/retry
+Makes a `failed` or `expired` download again from the same filters (409 for any other status). A daily job removes files older than 30
+days and marks the rows `expired`. Audited as `question.download_requested`.
+

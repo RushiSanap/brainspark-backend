@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_05_100001) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_08_100001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
@@ -425,6 +425,23 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_05_100001) do
     t.index ["student_id"], name: "index_objections_on_student_id"
   end
 
+  create_table "question_downloads", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "kind", null: false
+    t.string "status", default: "preparing", null: false
+    t.string "filename"
+    t.integer "question_count", default: 0, null: false
+    t.string "summary", default: "", null: false
+    t.jsonb "filters", default: {}, null: false
+    t.boolean "include_answer_key", default: false, null: false
+    t.text "error"
+    t.datetime "expires_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id", "created_at"], name: "index_question_downloads_on_user_id_and_created_at"
+    t.index ["user_id"], name: "index_question_downloads_on_user_id"
+  end
+
   create_table "question_grades", force: :cascade do |t|
     t.bigint "question_id", null: false
     t.bigint "grade_id", null: false
@@ -747,6 +764,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_05_100001) do
   add_foreign_key "objections", "exam_questions"
   add_foreign_key "objections", "users", column: "resolved_by_id"
   add_foreign_key "objections", "users", column: "student_id"
+  add_foreign_key "question_downloads", "users"
   add_foreign_key "question_grades", "grades"
   add_foreign_key "question_grades", "questions"
   add_foreign_key "question_options", "question_versions"
