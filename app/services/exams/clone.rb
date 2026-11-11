@@ -21,6 +21,7 @@ module Exams
       Exam.transaction do
         copy = Exam.create!(@exam.attributes.except(*SKIP).merge(title: @title || "Copy of #{@exam.title}".first(250), creator: @user,
                                                                  status: 'draft'))
+        copy.grade_ids = @exam.grade_ids
         part_map = copy_parts(copy)
         copy_questions(copy, part_map) if @include_questions
         copy_rules(copy, part_map)

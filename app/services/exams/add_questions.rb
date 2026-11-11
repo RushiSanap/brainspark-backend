@@ -53,7 +53,11 @@ module Exams
         return "Question #{question.id} belongs to a different subject than part #{part.name}."
       end
 
-      nil
+      scope_problem(question)
+    end
+
+    def scope_problem(question)
+      "Question #{question.id} is outside this exam's class or scope." unless @exam.permits_question?(question)
     end
 
     def existing_ids

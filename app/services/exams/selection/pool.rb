@@ -22,6 +22,7 @@ module Exams
         filters = @spec[:filters]
         rel = Question.usable_in_exams.where.not(current_version_id: nil)
         rel = rel.where(SCOPE_COLUMNS.fetch(@spec[:scope][:level]) => @spec[:scope][:ids])
+        rel = @exam.restrict_to_scope(rel)
         rel = rel.where(subject_id: @subject_id) if @subject_id
         rel = rel.where(subject_id: @allowed_subject_ids) if @allowed_subject_ids
         excluded = (@exclude_ids + filters[:exclude_question_ids] + recently_used_ids(filters[:exclude_recently_used])).uniq

@@ -1,7 +1,8 @@
 module Exams
   # Which Exam columns the builder may write, grouped by the wizard step they belong to.
   module Attributes
-    DETAILS = %i[title description instructions category target_exam_id].freeze
+    DETAILS = %i[title description instructions category target_exam_id scope_subject_id scope_section_id scope_chapter_id
+                 scope_topic_id].freeze
     PATTERN = %i[selection_mode total_questions total_marks marks_per_question negative_marking negative_marks multiple_scheme
                  numerical_negative].freeze
     SCHEDULE = %i[duration_minutes window_start_at window_end_at hard_login_at hard_end_at].freeze
@@ -12,7 +13,9 @@ module Exams
                 objection_deadline_at].freeze
     TIME_FIELDS = %i[window_start_at window_end_at hard_login_at hard_end_at result_publish_at objection_deadline_at].freeze
     MARKING_FIELDS = %i[total_questions total_marks marks_per_question negative_marking negative_marks numerical_negative].freeze
-    SINGLE_SUBJECT_CATEGORIES = %w[subject_test chapter_test topic_test].freeze
+    SINGLE_SUBJECT_CATEGORIES = %w[subject_test section_test chapter_test topic_test].freeze
+    # How many syllabus levels a scoped category picks: subject, then section, chapter, topic.
+    SCOPE_DEPTH = { 'subject_test' => 1, 'section_test' => 2, 'chapter_test' => 3, 'topic_test' => 4 }.freeze
 
     ALL = (DETAILS + PATTERN + SCHEDULE + BEHAVIOUR + RESULT).freeze
 

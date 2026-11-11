@@ -65,9 +65,11 @@ module Exams
 
       def validate_part!(question)
         part = @eq.exam_part
-        return unless part.subject_id && part.subject_id != question.subject_id
+        if part.subject_id && part.subject_id != question.subject_id
+          raise UnprocessableError, 'That question belongs to a different subject than this part.'
+        end
 
-        raise UnprocessableError, 'That question belongs to a different subject than this part.'
+        raise UnprocessableError, "That question is outside this exam's class or scope." unless @exam.permits_question?(question)
       end
 
       def exclude_ids
@@ -94,7 +96,7 @@ module Exams
       end
 
       def simple_pool(old, level)
-        rel = Question.usable_in_exams.where.not(current_version_id: nil).where(difficulty: old.difficulty)
+        rel = @exam.restrict_to_scope(Question.usable_in_exams.where.not(current_version_id: nil)).where(difficulty: old.difficulty)
         rel = rel.where("#{level}_id" => old.public_send("#{level}_id")).where.not(id: exclude_ids)
         rel = rel.where(subject_id: @access.subject_ids) if @access.subject_ids
         Candidate.from_scope(rel)

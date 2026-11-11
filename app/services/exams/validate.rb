@@ -30,6 +30,7 @@ module Exams
       part_counts
       duplicates
       question_state
+      in_scope
       answer_keys
       marks_consistent
       part_timing
@@ -74,6 +75,18 @@ module Exams
     def duplicates
       dup_ids = @eqs.group_by(&:question_id).select { |_id, list| list.size > 1 }.keys
       add('no_duplicates', dup_ids.empty?, dup_ids.empty? ? 'No duplicate questions' : "Questions used twice: #{dup_ids.join(', ')}.")
+    end
+
+    # A chapter test only holds questions of its chapter, and so on; older exams without a scope are not checked.
+    def in_scope
+      return unless @exam.scope_node || @exam.grade_ids.any?
+
+      allowed = @exam.restrict_to_scope(Question.all).where(id: @eqs.map(&:question_id)).pluck(:id).to_set
+      outside = @eqs.reject { |e| allowed.include?(e.question_id) }
+      listed = outside.map { |e| "##{e.question_id}" }.join(', ')
+      message = "Questions outside the exam's class or scope: #{listed}."
+      message = "Every question is inside the exam's class and scope" if outside.empty?
+      add('in_scope', outside.empty?, message)
     end
 
     def question_state # rubocop:disable Metrics/CyclomaticComplexity, Metrics/PerceivedComplexity

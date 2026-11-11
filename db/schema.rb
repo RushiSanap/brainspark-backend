@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_08_100001) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_11_100001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
@@ -239,6 +239,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_08_100001) do
     t.index ["location_id"], name: "index_exam_assignments_on_location_id"
   end
 
+  create_table "exam_grades", force: :cascade do |t|
+    t.bigint "exam_id", null: false
+    t.bigint "grade_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["exam_id", "grade_id"], name: "index_exam_grades_on_exam_id_and_grade_id", unique: true
+    t.index ["exam_id"], name: "index_exam_grades_on_exam_id"
+    t.index ["grade_id"], name: "index_exam_grades_on_grade_id"
+  end
+
   create_table "exam_parts", force: :cascade do |t|
     t.bigint "exam_id", null: false
     t.bigint "subject_id"
@@ -360,7 +370,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_08_100001) do
     t.datetime "cancelled_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.bigint "scope_subject_id"
+    t.bigint "scope_section_id"
+    t.bigint "scope_chapter_id"
+    t.bigint "scope_topic_id"
     t.index ["creator_id"], name: "index_exams_on_creator_id"
+    t.index ["scope_chapter_id"], name: "index_exams_on_scope_chapter_id"
+    t.index ["scope_section_id"], name: "index_exams_on_scope_section_id"
+    t.index ["scope_subject_id"], name: "index_exams_on_scope_subject_id"
+    t.index ["scope_topic_id"], name: "index_exams_on_scope_topic_id"
     t.index ["status"], name: "index_exams_on_status"
     t.index ["target_exam_id"], name: "index_exams_on_target_exam_id"
     t.index ["window_start_at"], name: "index_exams_on_window_start_at"
@@ -747,6 +765,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_08_100001) do
   add_foreign_key "courses", "locations"
   add_foreign_key "exam_assignments", "exams"
   add_foreign_key "exam_assignments", "locations"
+  add_foreign_key "exam_grades", "exams"
+  add_foreign_key "exam_grades", "grades"
   add_foreign_key "exam_parts", "exams"
   add_foreign_key "exam_parts", "subjects"
   add_foreign_key "exam_questions", "exam_parts"
@@ -756,7 +776,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_08_100001) do
   add_foreign_key "exam_students", "exams"
   add_foreign_key "exam_students", "users", column: "student_id"
   add_foreign_key "exam_templates", "users", column: "creator_id"
+  add_foreign_key "exams", "chapters", column: "scope_chapter_id"
+  add_foreign_key "exams", "sections", column: "scope_section_id"
+  add_foreign_key "exams", "subjects", column: "scope_subject_id"
   add_foreign_key "exams", "target_exams"
+  add_foreign_key "exams", "topics", column: "scope_topic_id"
   add_foreign_key "exams", "users", column: "creator_id"
   add_foreign_key "location_grades", "grades"
   add_foreign_key "location_grades", "locations"

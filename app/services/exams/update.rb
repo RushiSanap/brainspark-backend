@@ -5,13 +5,16 @@ module Exams
   #                               questions, marks and pattern are frozen
   #   window open / finished      only hard_end_at (extension only) and result / objection settings
   class Update < BaseService
-    def initialize(exam:, user:, attrs:, now: Time.current)
+    # grade_ids: the exam's classes, when sent. remove_outside: also remove questions a changed class or scope leaves outside.
+    def initialize(exam:, user:, attrs:, now: Time.current, grade_ids: nil, remove_outside: false) # rubocop:disable Metrics/ParameterLists
       super()
       @exam = exam
       @user = user
       @access = Access.new(user)
       @attrs = Schedule.parse_times(attrs.to_h.symbolize_keys.slice(*Attributes.permitted(user)))
       @now = now
+      @grade_ids = grade_ids
+      @remove_outside = remove_outside
     end
 
     def call
@@ -26,6 +29,7 @@ module Exams
         Schedule.fill_defaults(@exam) if Schedule.changed?(@exam) && @exam.window_start_at
         check_references!
         check_single_subject!
+        ScopeRules.call(exam: @exam, grade_ids: @grade_ids, remove_outside: @remove_outside)
         @exam.save!
         after_save
       end

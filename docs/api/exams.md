@@ -34,7 +34,7 @@ Every mutation is written to the audit log (`exam.created`, `exam.updated`, `exa
 **Phase** (`phase` on every exam, derived from status and the clock): `draft`, `upcoming` (published, before `window_start_at`),
 `open` (window started, not past `hard_end_at`), `closed`, `cancelled`. `status` is the stored value: `draft | published | cancelled`.
 
-**Enums.** `category`: `full_mock | subject_test | chapter_test | topic_test | custom`. `selection_mode` (kept up to date automatically from
+**Enums.** `category`: `full_mock | subject_test | section_test | chapter_test | topic_test | custom`. `selection_mode` (kept up to date automatically from
 how the paper was built): `manual | random | hybrid`. `multiple_scheme`: `all_or_nothing | partial`. `navigation`: `free | sequential`.
 `early_submit`: `allowed | not_allowed | after_minutes`. `part_switching`: `free | fixed`. `timer_mode`: `continuous | pause`.
 `calculator`: `none | basic | scientific`. `result_publish_mode`: `immediate | scheduled | manual`. `result_visibility`: `own | own_rank | full_list`.
@@ -1867,3 +1867,27 @@ Role: admin, or the template's creator. HTTP 204. Built-in templates cannot be d
 
 `ExamReminderJob` runs every 5 minutes (`config/schedule.yml`) and calls `Exams::SendReminders`. For every rostered student of a published exam it sends an `exam_reminder` notification about 24 hours before the student's start (23 h to 24 h window) and about 1 hour before (up to 1 h), using the student's own start override when they have one.
 Each reminder is claimed with an atomic update on `exam_students.reminder_24h_sent_at` / `reminder_1h_sent_at`, so it is sent exactly once per student even if runs overlap or repeat. An exam published less than 24 h before it starts gets only the 1 h reminder.
+
+## Class and scope of an exam
+
+An exam is for one or more classes and, for the single-subject categories, goes down the syllabus as far as its category says. It is sent with
+`POST /exams` and `PATCH /exams/:id` (draft only) and returned on the exam detail as `grade_ids` and `scope`.
+
+| Category | Classes | Scope fields to send |
+| --- | --- | --- |
+| `full_mock`, `custom` | one or more | none (cleared if sent) |
+| `subject_test` | exactly one | `scope_subject_id` |
+| `section_test` | exactly one | `scope_subject_id`, `scope_section_id` |
+| `chapter_test` | exactly one | + `scope_chapter_id` |
+| `topic_test` | exactly one | + `scope_topic_id` |
+
+* Send `grade_ids: [..]` (an empty list clears them). Levels below the category's depth are cleared. The nodes must belong together (the subject
+  taught in the class, the section in that subject and class, the chapter in the section, the topic in the chapter) and not be archived (422 with
+  the reason otherwise). A single-subject exam still has exactly one part; its subject should be the scope's subject.
+* An exam with neither class nor scope (older exams, or a client that sends neither) is left as it is and is not restricted.
+* **Questions are kept inside the scope:** adding a question outside the class or scope is refused (422), random selection draws only from inside it,
+  and the validation checklist has an `in_scope` check that lists strays.
+* **Changing the class or scope** while questions are already chosen answers **409** with the number of questions that fall outside; send
+  `remove_outside_scope: true` to remove them and save. Classes and scope cannot change once the exam is published.
+* A question counts for a class when it is tagged for it, or when it has no class tag and its section belongs to the class.
+

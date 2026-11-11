@@ -12,6 +12,7 @@ class ExamDetailSerializer < ExamSerializer
     report = Exams::Validate.call(exam: exam)
     super.merge(
       description: exam.description, instructions: exam.instructions,
+      **class_and_scope(exam),
       pattern: pattern(exam),
       settings: SETTINGS.index_with { |k| exam.public_send(k) },
       results: results(exam),
@@ -27,6 +28,13 @@ class ExamDetailSerializer < ExamSerializer
   end
 
   private
+
+  # The classes the exam is for, and how far down the syllabus a subject / section / chapter / topic test goes.
+  def class_and_scope(exam)
+    { grade_ids: exam.grade_ids.sort,
+      scope: { subject_id: exam.scope_subject_id, section_id: exam.scope_section_id, chapter_id: exam.scope_chapter_id,
+               topic_id: exam.scope_topic_id } }
+  end
 
   def pattern(exam)
     { total_questions: exam.total_questions, total_marks: exam.total_marks.to_f, marks_per_question: exam.marks_per_question.to_f,

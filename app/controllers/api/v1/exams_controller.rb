@@ -19,14 +19,15 @@ module Api
       # POST /api/v1/exams
       def create
         exam = Exams::Create.call(user: current_user, attrs: exam_params, parts: parts_param, template: template_param,
-                                  subject_id: params[:subject_id])
+                                  subject_id: params[:subject_id], grade_ids: grade_ids_param)
         audit!('exam.created', exam, changeset: { title: exam.title, category: exam.category, template: params[:template_id] })
         render_exam(exam, status: :created)
       end
 
       # PATCH /api/v1/exams/:id
       def update
-        exam = Exams::Update.call(exam: load_exam, user: current_user, attrs: exam_params)
+        exam = Exams::Update.call(exam: load_exam, user: current_user, attrs: exam_params, grade_ids: grade_ids_param,
+                                  remove_outside: ActiveModel::Type::Boolean.new.cast(params[:remove_outside_scope]) || false)
         audit!('exam.updated', exam, changeset: exam.saved_changes.except('updated_at'))
         render_exam(exam)
       end
@@ -109,6 +110,11 @@ module Api
         field = SORTS.include?(params[:sort]) ? params[:sort] : 'created_at'
         dir = params[:dir].to_s.downcase == 'asc' ? :asc : :desc
         { field.to_sym => dir, id: dir }
+      end
+
+      # the classes of the exam when the request names them (an empty list clears them)
+      def grade_ids_param
+        params.key?(:grade_ids) ? Array(params[:grade_ids]).compact_blank : nil
       end
 
       def exam_params
