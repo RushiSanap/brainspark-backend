@@ -79,6 +79,20 @@ RSpec.describe 'Question bank listing and facets', type: :request do
       expect(ids).to eq([q2.id])
     end
 
+    it 'filters by class: the questions tagged with it, and untagged ones whose section is in it' do
+      class_of_section = q1.section.grade
+      other = create(:grade, level: 12)
+      q3.grades << other
+      get '/api/v1/questions', params: { grade_id: class_of_section.id, include_archived: true }, headers: headers
+      expect(ids).to include(q1.id, q2.id)         # untagged, their section is in the class
+      expect(ids).not_to include(q3.id)            # tagged for another class only
+      get '/api/v1/questions', params: { grade_id: other.id }, headers: headers
+      expect(ids).to eq([q3.id])
+      q1.grades << other # tagged now: only the tag counts
+      get '/api/v1/questions', params: { grade_id: class_of_section.id }, headers: headers
+      expect(ids).not_to include(q1.id)
+    end
+
     it 'filters by source, year, tag and creator' do
       get '/api/v1/questions', params: { source: 'neet' }, headers: headers
       expect(ids).to eq([q1.id])

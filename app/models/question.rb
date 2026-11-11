@@ -36,6 +36,13 @@ class Question < ApplicationRecord
   # Questions that can go into an online exam.
   scope :usable_in_exams, -> { where(status: 'ready', nature: 'objective').where.not(answer_type: 'subjective') }
   scope :listed, -> { where.not(status: 'imported') }
+  # Questions for a class: the ones tagged as suiting it, and untagged ones whose section belongs to it (an untagged question counts
+  # for its section's class).
+  scope :for_grades, lambda { |grade_ids|
+    tagged = QuestionGrade.where(grade_id: grade_ids).select(:question_id)
+    untagged = where.not(id: QuestionGrade.select(:question_id)).where(section_id: Section.unscoped.where(grade_id: grade_ids).select(:id))
+    where(id: tagged).or(where(id: untagged.select(:id)))
+  }
   scope :for_subject, ->(ids) { ids.present? ? where(subject_id: ids) : all }
 
   def accuracy

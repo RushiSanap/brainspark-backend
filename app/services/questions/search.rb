@@ -99,7 +99,7 @@ module Questions
     def relations(scope)
       exam_ids = list('target_exam_ids', 'target_exam_id')
       scope = scope.where(id: QuestionTargetExam.where(target_exam_id: exam_ids).select(:question_id)) if exam_ids.any?
-      scope = scope.where(id: QuestionGrade.where(grade_id: params[:grade_id]).select(:question_id)) if params[:grade_id].present?
+      scope = scope.for_grades(params[:grade_id]) if params[:grade_id].present?
       scope = scope.where(id: list('ids')) if list('ids').any?
       scope = scope.where.not(id: list('exclude_ids')) if list('exclude_ids').any?
       scope = scope.usable_in_exams if boolean(:usable_in_exams)
