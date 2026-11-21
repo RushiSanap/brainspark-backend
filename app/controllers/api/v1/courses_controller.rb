@@ -18,11 +18,14 @@ module Api
         if params[:q].present?
           scope = scope.where('courses.name ILIKE ?', "%#{ActiveRecord::Base.sanitize_sql_like(params[:q].to_s.strip)}%")
         end
-        render json: { data: CourseSerializer.collection(scope, student_counts: student_counts) }
+        scope = scope.where(id: Batch.where(id: visible_batch_ids).select(:course_id)) if visible_batch_ids
+        render json: { data: CourseSerializer.collection(scope, student_counts: student_counts, visible_batch_ids: visible_batch_ids) }
       end
 
       def show
-        render json: { data: CourseSerializer.new(@course, student_counts: student_counts).as_json }
+        raise CanCan::AccessDenied if visible_batch_ids && @course.batches.none? { |b| visible_batch_ids.include?(b.id) }
+
+        render json: { data: CourseSerializer.new(@course, student_counts: student_counts, visible_batch_ids: visible_batch_ids).as_json }
       end
 
       def create
@@ -52,6 +55,11 @@ module Api
 
       def load_course(id)
         Course.preload(*PRELOADS).find(id)
+      end
+
+      # A teacher sees only the batches they teach, and the classes that hold them (User#visible_batch_ids); admins see all.
+      def visible_batch_ids
+        current_user.visible_batch_ids
       end
 
       def student_counts

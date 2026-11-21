@@ -241,15 +241,18 @@ RSpec.describe 'Organisation structure', type: :request do
       row = json[:data].find { |c| c[:id] == a.id }
       expect(row).to include(student_count: 1, batch_count: 1, subject_ids: [physics.id])
       expect(row[:batches]).to contain_exactly(include(id: batch.id, name: 'PCM', batch_type: 'regular', student_count: 1, subject_ids: [physics.id]))
+      # a teacher sees only the classes (and batches) they teach; this teacher teaches none of them
       get '/api/v1/classes', params: { location_id: pune.id, grade_id: class11.id }, headers: auth_headers(teacher)
-      expect(json[:data].pluck(:id)).to eq([a.id])
+      expect(json[:data].pluck(:id)).to eq([])
       get '/api/v1/classes', headers: auth_headers(student)
       expect(response).to have_http_status(:forbidden)
     end
 
-    it 'shows one class' do
+    it 'shows one class to an admin, and forbids a teacher a class they do not teach' do
       course = create(:course, location: pune, grade: class11)
       get "/api/v1/classes/#{course.id}", headers: auth_headers(teacher)
+      expect(response).to have_http_status(:forbidden)
+      get "/api/v1/classes/#{course.id}", headers: auth_headers(admin)
       expect(json[:data]).to include(id: course.id, has_batches: true)
     end
 
@@ -442,7 +445,7 @@ RSpec.describe 'Organisation structure', type: :request do
       a = create(:batch, course: course11, name: 'A', batch_type: 'integrated', academic_year: '2026-27')
       create(:student_user, batch: a)
       create(:student_user, batch: a).update!(active: false)
-      get '/api/v1/batches', params: { location_id: pune.id }, headers: auth_headers(teacher)
+      get '/api/v1/batches', params: { location_id: pune.id }, headers: auth_headers(admin)
       expect(response).to have_http_status(:ok)
       row = json[:data].find { |r| r[:id] == a.id }
       expect(row).to include(student_count: 1, batch_type: 'integrated')
@@ -451,7 +454,7 @@ RSpec.describe 'Organisation structure', type: :request do
     it 'filters and paginates' do
       a = create(:batch, course: course11, name: 'A', batch_type: 'integrated', academic_year: '2026-27')
       b = create(:batch, course: course9, name: 'B', academic_year: '2025-26', active: false)
-      get '/api/v1/batches', headers: auth_headers(teacher)
+      get '/api/v1/batches', headers: auth_headers(admin)
       expect(json[:meta]).to include(page: 1, total: 2)
       expect(json[:data].find { |r| r[:id] == a.id }[:location]).to eq(id: pune.id, name: 'Pune')
 

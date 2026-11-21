@@ -32,21 +32,79 @@ RSpec.describe 'Announcements', type: :request do
       expect(AuditLog.where(action: 'announcements.create', actor: admin)).to exist
     end
 
-    it 'targets locations, classes and batches' do
+    it 'targets locations, classes and batches (admin)' do
       post '/api/v1/announcements', params: { title: 'Pune only', body: 'x', audience: { location_ids: [pune.id] } },
                                     headers: auth_headers(admin), as: :json
       expect(Notification.where(kind: 'announcement').pluck(:user_id)).to eq([pune_student.id])
       post '/api/v1/announcements', params: { title: 'Class 9', body: 'x', audience: { grade_ids: [grade9.id] } },
-                                    headers: auth_headers(teacher), as: :json
+                                    headers: auth_headers(admin), as: :json
       expect(Notification.where(title: 'Class 9').pluck(:user_id)).to eq([mumbai_student.id])
       post '/api/v1/announcements', params: { title: 'Batches', body: 'x', audience: { batch_ids: [batch_pune.id, batch_mumbai.id] } },
-                                    headers: auth_headers(teacher), as: :json
+                                    headers: auth_headers(admin), as: :json
       expect(Notification.where(title: 'Batches').count).to eq(2)
     end
 
-    it 'allows teachers and denies students' do
-      post '/api/v1/announcements', params: { title: 'T', body: 'x', audience: { all: true } }, headers: auth_headers(teacher), as: :json
+    context 'when a teacher announces' do
+      before { assign_teacher(teacher, batch_pune) }
+
+      it 'lets a teacher announce to a batch they teach, and denies students' do
+        post '/api/v1/announcements', params: { title: 'T', body: 'x', audience: { batch_ids: [batch_pune.id] } },
+                                      headers: auth_headers(teacher), as: :json
+        expect(response).to have_http_status(:created)
+        expect(Notification.where(title: 'T').pluck(:user_id)).to eq([pune_student.id])
+        post '/api/v1/announcements', params: { title: 'S', body: 'x', audience: { batch_ids: [batch_pune.id] } },
+                                      headers: auth_headers(pune_student), as: :json
+        expect(response).to have_http_status(:forbidden)
+      end
+
+      it 'refuses a batch they do not teach (403) and sends nothing' do
+        post '/api/v1/announcements', params: { title: 'Mumbai', body: 'x', audience: { batch_ids: [batch_mumbai.id] } },
+                                      headers: auth_headers(teacher), as: :json
+        expect(response).to have_http_status(:forbidden)
+        post '/api/v1/announcements', params: { title: 'Mixed', body: 'x', audience: { batch_ids: [batch_pune.id, batch_mumbai.id] } },
+                                      headers: auth_headers(teacher), as: :json
+        expect(response).to have_http_status(:forbidden)
+        expect(Announcement.where(title: %w[Mumbai Mixed])).to be_empty
+        expect(Notification.where(kind: 'announcement')).to be_empty
+      end
+
+      it 'refuses all, location and grade audiences (403)' do
+        [{ all: true }, { location_ids: [pune.id] }, { grade_ids: [grade11.id] },
+         { batch_ids: [batch_pune.id], location_ids: [pune.id] }].each do |audience|
+          post '/api/v1/announcements', params: { title: 'Wide', body: 'x', audience: audience }, headers: auth_headers(teacher), as: :json
+          expect(response).to have_http_status(:forbidden), "audience #{audience}"
+        end
+        expect(Announcement.where(title: 'Wide')).to be_empty
+      end
+
+      it 'refuses an update of their announcement to an untaught audience (403) and keeps the old one' do
+        mine = create(:announcement, author: teacher, title: 'Mine', audience: { 'batch_ids' => [batch_pune.id] })
+        patch "/api/v1/announcements/#{mine.id}", params: { audience: { batch_ids: [batch_mumbai.id] } }, headers: auth_headers(teacher),
+                                                  as: :json
+        expect(response).to have_http_status(:forbidden)
+        patch "/api/v1/announcements/#{mine.id}", params: { audience: { all: true } }, headers: auth_headers(teacher), as: :json
+        expect(response).to have_http_status(:forbidden)
+        expect(mine.reload.audience).to eq('batch_ids' => [batch_pune.id])
+      end
+
+      it 'lets a teacher update the title of their own announcement without touching the audience' do
+        mine = create(:announcement, author: teacher, title: 'Mine', audience: { 'batch_ids' => [batch_pune.id] })
+        patch "/api/v1/announcements/#{mine.id}", params: { title: 'Renamed' }, headers: auth_headers(teacher), as: :json
+        expect(response).to have_http_status(:ok)
+        expect(json[:data]).to include(title: 'Renamed')
+      end
+    end
+
+    it 'lets admins announce to everything, locations, grades and batches' do
+      post '/api/v1/announcements', params: { title: 'Everyone', body: 'x', audience: { all: true } }, headers: auth_headers(admin),
+                                    as: :json
       expect(response).to have_http_status(:created)
+      post '/api/v1/announcements', params: { title: 'Grade', body: 'x', audience: { grade_ids: [grade9.id] } },
+                                    headers: auth_headers(admin), as: :json
+      expect(response).to have_http_status(:created)
+    end
+
+    it 'denies students' do
       post '/api/v1/announcements', params: { title: 'S', body: 'x', audience: { all: true } }, headers: auth_headers(pune_student),
                                     as: :json
       expect(response).to have_http_status(:forbidden)
@@ -136,10 +194,11 @@ RSpec.describe 'Announcements', type: :request do
     let!(:admins) { create(:announcement, author: admin, title: 'Admins') }
 
     it 'lets teachers change their own announcement only', doc: 'announcements_update' do
-      patch "/api/v1/announcements/#{mine.id}", params: { title: 'Renamed', audience: { grade_ids: [grade9.id] } },
+      assign_teacher(teacher, batch_pune)
+      patch "/api/v1/announcements/#{mine.id}", params: { title: 'Renamed', audience: { batch_ids: [batch_pune.id] } },
                                                 headers: auth_headers(teacher), as: :json
       expect(response).to have_http_status(:ok)
-      expect(json[:data]).to include(title: 'Renamed', audience: { grade_ids: [grade9.id] })
+      expect(json[:data]).to include(title: 'Renamed', audience: { batch_ids: [batch_pune.id] })
       expect(AuditLog.find_by(action: 'announcements.update').changeset).to include('title' => %w[Mine Renamed])
     end
 

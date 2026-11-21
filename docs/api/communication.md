@@ -104,6 +104,7 @@ Notifications created with email enabled are also emailed to the user's `email` 
 Fields: `id, title, body, audience, author {id, name}, published_at, expires_at, status, created_at, updated_at`.
 `status`: `current` (published and not expired), `scheduled` (published_at in the future), `expired`.
 `audience` is either `{ "all": true }` or any combination of `{ "location_ids": [..], "grade_ids": [..], "batch_ids": [..] }`. A student matches if they are in any listed location, class or batch.
+**Teachers may announce only to their own batches:** their `audience` must be `{ "batch_ids": [..] }` with batches they teach (`User#teaching_batch_ids`). Any `all`, `location_ids`, `grade_ids`, or a batch they do not teach is refused with `403` (on create and on update). Admins are unrestricted.
 
 ### GET /announcements
 Role: any signed-in user. Paginated, newest `published_at` first. Optional `scope=all`.
@@ -209,7 +210,7 @@ Example (`POST /api/v1/announcements -> HTTP 422`, from the request spec):
 ```
 
 ### PATCH /announcements/:id
-Role: admin (any), teacher (own only; `403` otherwise). Same keys as create, send only what changes.
+Role: admin (any), teacher (own only; `403` otherwise). Same keys as create, send only what changes. A teacher's `audience` change is held to the same rule as create: a non-taught batch or a non-batch audience is `403` and the announcement keeps its old audience.
 
 Example (`PATCH /api/v1/announcements/:id -> HTTP 200`, from the request spec):
 

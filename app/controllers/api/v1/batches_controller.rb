@@ -6,15 +6,20 @@ module Api
 
       before_action :require_staff!, only: %i[index show]
       before_action :require_admin!, except: %i[index show]
-      before_action :set_batch, only: %i[show update destroy]
+      before_action :set_batch, only: %i[update destroy]
 
       # GET /api/v1/batches?location_id=&grade_id=&course_id=&batch_type=&academic_year=&default_batch=&active=&q=&page=&per_page=
       def index
         render_page(filtered, BatchSerializer)
       end
 
+      # A teacher may open only the batches they teach (403 for any other batch).
       def show
-        render_data(@batch, BatchSerializer)
+        batch = Batch.find(params.expect(:id))
+        visible = current_user.visible_batch_ids
+        raise CanCan::AccessDenied if visible && visible.exclude?(batch.id)
+
+        render_data(load_batch(batch.id), BatchSerializer)
       end
 
       def create
@@ -40,8 +45,11 @@ module Api
 
       private
 
+      # Teachers see only the batches they teach (User#visible_batch_ids); admins see all.
       def base_scope
-        Batch.joins(course: %i[location grade]).preload(:subjects, course: %i[location grade]).select(STUDENT_COUNT_SQL)
+        scope = Batch.joins(course: %i[location grade]).preload(:subjects, course: %i[location grade]).select(STUDENT_COUNT_SQL)
+        visible = current_user.visible_batch_ids
+        visible ? scope.where(id: visible) : scope
       end
 
       def filtered # rubocop:disable Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/PerceivedComplexity

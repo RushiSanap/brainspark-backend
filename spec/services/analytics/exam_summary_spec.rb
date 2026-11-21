@@ -70,6 +70,32 @@ RSpec.describe Analytics::ExamSummary do
     expect(types.transform_values { |g| g[:mean] }).to eq('regular' => 11.0, 'integrated' => 7.67, 'standard' => 3.33)
   end
 
+  describe 'class and several values' do
+    def participants(**filters) = summary(filters: Analytics::Filters.new(**filters))[:scores][:participants]
+
+    it 'filters by class' do
+      grade = world.batch(:a).course.grade
+      expect(participants(grade_id: grade.id)).to eq(participants)
+      expect(participants(grade_id: create(:grade, level: 11).id)).to eq(0)
+    end
+
+    it 'takes several values of one filter (any of them) and combines different filters (all of them)' do
+      a, b, c = %i[a b c].map { |k| world.batch(k) }
+      expect(participants(batch_id: "#{a.id},#{c.id}")).to eq(participants(batch_id: a.id) + participants(batch_id: c.id))
+      expect(participants(batch_id: [a.id, b.id, c.id])).to eq(participants)
+      locations = world.locations.values.map(&:id)
+      expect(participants(location_id: locations.join(','))).to eq(participants)
+      expect(participants(location_id: world.locations[:mumbai].id, batch_id: a.id)).to eq(0)
+    end
+
+    it 'echoes nothing, one value, or a list' do
+      expect(Analytics::Filters.new.to_h).to eq(location_id: nil, grade_id: nil, batch_id: nil, batch_type: nil)
+      expect(Analytics::Filters.new(location_id: '4', batch_type: 'regular').to_h).to include(location_id: 4, batch_type: 'regular')
+      several = Analytics::Filters.new(grade_id: '1,2', batch_type: 'regular,integrated').to_h
+      expect(several).to include(grade_id: [1, 2], batch_type: %w[regular integrated])
+    end
+  end
+
   it 'applies the filters to every figure' do
     data = summary(filters: Analytics::Filters.new(batch_type: 'integrated'))
     expect(data[:roster]).to include(assigned: 3, started: 3)

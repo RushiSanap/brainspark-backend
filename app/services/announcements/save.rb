@@ -35,10 +35,23 @@ module Announcements
     def assign # rubocop:disable Metrics/CyclomaticComplexity, Metrics/PerceivedComplexity
       @announcement.title = @attrs['title'].to_s.strip if @attrs.key?('title')
       @announcement.body = @attrs['body'].to_s.strip if @attrs.key?('body')
-      @announcement.audience = Audience.normalize(@attrs['audience']) if @attrs.key?('audience') || @announcement.new_record?
+      if @attrs.key?('audience') || @announcement.new_record?
+        @announcement.audience = Audience.normalize(@attrs['audience'])
+        authorize_audience!
+      end
       @announcement.expires_at = parse_time('expires_at') if @attrs.key?('expires_at')
       @announcement.published_at = parse_time('published_at') || @announcement.published_at || Time.current if publish_given?
       validate_dates
+    end
+
+    # A teacher announces only to batches they teach (as with exam assignments): no all, location or grade audiences.
+    # Admins are unrestricted. Refused with 403, like the exam assignment check.
+    def authorize_audience!
+      return unless @author.teacher?
+
+      audience = @announcement.audience
+      raise CanCan::AccessDenied unless audience.keys == ['batch_ids']
+      raise CanCan::AccessDenied if (audience['batch_ids'] - @author.teaching_batch_ids).any?
     end
 
     def publish_given?

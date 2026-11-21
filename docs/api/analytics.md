@@ -20,8 +20,11 @@ Every check is server side.
 
 ## Common concepts
 
-**Filters.** Everywhere an exam is analysed you can pass `location_id`, `batch_id` and `batch_type` (`standard|regular|integrated`). A result belongs to the batch and
-location stored on the result when it was first evaluated (falling back to the student's current batch).
+**Filters.** Everywhere an exam is analysed you can pass `location_id`, `grade_id` (the class), `batch_id` and `batch_type` (`standard|regular|integrated`). Each takes one value or
+several (`location_id=1,2` or `location_id[]=1&location_id[]=2`): several values of one filter match any of them, different filters all have to match. A result belongs to the batch and
+location stored on the result when it was first evaluated (falling back to the student's current batch). The `filters` echoed in responses show `null` (not set), the value itself (one value, a number for ids) or a list (several values). Ids must be whole numbers and batch types must match the batch type format; anything else, or a nested param such as `location_id[x]=1`, gives `422`. Teachers see only the classes and batches they teach (`GET /api/v1/classes` lists those only, and their batch reports are `403` for any other batch). The same holds for `GET /api/v1/batches` (index and show; `403` on show for a batch they do not teach). Teachers may announce only to their own batches (`POST`/`PATCH /api/v1/announcements`; see `docs/api/communication.md`).
+
+**Accepted for now:** the location and class lookups (`GET /api/v1/locations`, `GET /api/v1/grades`) are organisation-wide for teachers too, so a teacher's location and class pickers list every name. Only the classes and batches are narrowed.
 
 **Counted attempt.** A student's latest finished (`submitted` or `auto_submitted`) attempt that has a result. A retest therefore replaces the earlier attempt in
 every statistic, rank and list. Students who never finished are not part of the score statistics.
@@ -59,7 +62,7 @@ filtered list, not a page. Unknown formats give `422`.
 # Exam analytics
 
 ## GET /exams/:exam_id/analytics/summary
-Role: admin, teacher (own exams). Query: `location_id`, `batch_id`, `batch_type`, `group_by=batch|location|batch_type`, `bucket_width` (score units, default
+Role: admin, teacher (own exams). Query: `location_id`, `grade_id`, `batch_id`, `batch_type`, `group_by=batch|location|batch_type`, `bucket_width` (score units, default
 `(max_score - min(0, lowest)) / 10`), `list` (see below).
 
 `roster`: `assigned` (on the exam roster), `started` (has an attempt), `submitted`, `auto_submitted`, `in_progress` (latest attempt open or paused; started =
@@ -83,6 +86,7 @@ Example (`GET /api/v1/exams/1212/analytics/summary?group_by=batch` -> HTTP 200, 
     },
     "filters": {
       "location_id": null,
+      "grade_id": null,
       "batch_id": null,
       "batch_type": null
     },
@@ -281,6 +285,7 @@ Example (`GET /api/v1/exams/1214/analytics/breakdown?level=chapter` -> HTTP 200,
     "level": "chapter",
     "filters": {
       "location_id": null,
+      "grade_id": null,
       "batch_id": null,
       "batch_type": null
     },

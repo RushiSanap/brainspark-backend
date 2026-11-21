@@ -56,4 +56,9 @@ class User < ApplicationRecord
   def teaching_batches
     Batch.where(id: teaching_batch_ids)
   end
+
+  # The batches this user may see in the batch and class lists: nil for an admin (all), the batches they teach otherwise.
+  def visible_batch_ids
+    admin? ? nil : teaching_batch_ids
+  end
 end
