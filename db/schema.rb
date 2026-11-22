@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_22_100001) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_22_110001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
@@ -96,6 +96,29 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_22_100001) do
     t.index ["exam_id"], name: "index_attempts_on_exam_id"
     t.index ["status", "effective_end_at"], name: "index_attempts_on_status_and_effective_end_at"
     t.index ["student_id"], name: "index_attempts_on_student_id"
+  end
+
+  create_table "attendance_records", force: :cascade do |t|
+    t.bigint "attendance_session_id", null: false
+    t.bigint "user_id", null: false
+    t.string "status", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["attendance_session_id", "user_id"], name: "index_attendance_records_on_attendance_session_id_and_user_id", unique: true
+    t.index ["attendance_session_id"], name: "index_attendance_records_on_attendance_session_id"
+    t.index ["user_id"], name: "index_attendance_records_on_user_id"
+  end
+
+  create_table "attendance_sessions", force: :cascade do |t|
+    t.bigint "batch_id", null: false
+    t.date "date", null: false
+    t.string "period", default: "morning", null: false
+    t.bigint "taken_by_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["batch_id", "date", "period"], name: "index_attendance_sessions_on_batch_id_and_date_and_period", unique: true
+    t.index ["batch_id"], name: "index_attendance_sessions_on_batch_id"
+    t.index ["taken_by_id"], name: "index_attendance_sessions_on_taken_by_id"
   end
 
   create_table "audit_logs", force: :cascade do |t|
@@ -687,6 +710,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_22_100001) do
     t.index "lower((name)::text)", name: "index_target_exams_on_lower_name", unique: true
   end
 
+  create_table "teacher_attendance_records", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.date "date", null: false
+    t.string "status", null: false
+    t.bigint "marked_by_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["marked_by_id"], name: "index_teacher_attendance_records_on_marked_by_id"
+    t.index ["user_id", "date"], name: "index_teacher_attendance_records_on_user_id_and_date", unique: true
+    t.index ["user_id"], name: "index_teacher_attendance_records_on_user_id"
+  end
+
   create_table "teacher_subjects", force: :cascade do |t|
     t.bigint "teacher_id", null: false
     t.bigint "subject_id", null: false
@@ -826,4 +861,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_22_100001) do
   add_foreign_key "teaching_assignments", "subjects"
   add_foreign_key "teaching_assignments", "users", column: "teacher_id"
   add_foreign_key "topics", "chapters"
+  add_foreign_key "attendance_records", "attendance_sessions"
+  add_foreign_key "attendance_records", "users"
+  add_foreign_key "attendance_sessions", "batches"
+  add_foreign_key "attendance_sessions", "users", column: "taken_by_id"
+  add_foreign_key "teacher_attendance_records", "users"
+  add_foreign_key "teacher_attendance_records", "users", column: "marked_by_id"
 end

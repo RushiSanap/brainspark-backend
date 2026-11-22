@@ -11,6 +11,7 @@ Rails.application.routes.draw do
       draw :exams
       draw :student
       draw :results
+      draw :attendance
       draw :communication
     end
   end
