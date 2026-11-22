@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_11_100001) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_22_100001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
@@ -411,6 +411,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_11_100001) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index "lower((name)::text)", name: "index_locations_on_lower_name", unique: true
+    t.index ["code"], name: "index_locations_on_code", unique: true
   end
 
   create_table "notifications", force: :cascade do |t|

@@ -53,7 +53,8 @@ module Api
       end
 
       def filtered # rubocop:disable Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/PerceivedComplexity
-        scope = base_scope.order(Arel.sql('lower(locations.name)'), 'grades.level', 'batches.id')
+        # batches of an inactive location are hidden from the lists (the Locations page still shows the location)
+        scope = base_scope.where(locations: { active: true }).order(Arel.sql('lower(locations.name)'), 'grades.level', 'batches.id')
         scope = scope.where(courses: { location_id: params[:location_id] }) if params[:location_id].present?
         scope = scope.where(courses: { grade_id: params[:grade_id] }) if params[:grade_id].present?
         scope = scope.where(course_id: params[:course_id]) if params[:course_id].present?

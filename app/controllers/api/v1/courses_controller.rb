@@ -8,9 +8,10 @@ module Api
       before_action :require_admin!, except: %i[index show]
       before_action :set_course, only: %i[show update destroy]
 
-      # GET /api/v1/classes?location_id=&grade_id=&active=&q=
+      # GET /api/v1/classes?location_id=&grade_id=&active=&q=  (inactive locations excluded)
       def index # rubocop:disable Metrics/AbcSize
-        scope = Course.joins(:location, :grade).preload(*PRELOADS)
+        # classes of an inactive location are hidden from the lists (the Locations page still shows the location)
+        scope = Course.joins(:location, :grade).where(locations: { active: true }).preload(*PRELOADS)
                       .order(Arel.sql('lower(locations.name)'), 'grades.level')
         scope = scope.where(location_id: params[:location_id]) if params[:location_id].present?
         scope = scope.where(grade_id: params[:grade_id]) if params[:grade_id].present?
