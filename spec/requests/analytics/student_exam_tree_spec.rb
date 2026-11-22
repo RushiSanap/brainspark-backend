@@ -54,4 +54,59 @@ RSpec.describe 'Student exam tree', type: :request do
       expect(subject[:children].sum { |c| c[:attempted] }).to eq(subject[:attempted])
     end
   end
+
+  describe 'the question view' do
+    let!(:exam) { world.exam }
+
+    it 'returns the question with its options and the answer the student gave' do
+      eq = exam.exam_questions.order(:position).first
+      get "/api/v1/analytics/students/#{world.student(1).id}/exams/#{exam.id}/questions/#{eq.id}", headers: auth_headers(world.admin)
+      expect(response).to have_http_status(:ok)
+      data = json[:data]
+      expect(data[:exam_question_id]).to eq(eq.id)
+      expect(data[:answer]).to include(:outcome, :selected_options)
+      expect(data[:question][:answer_key]).to include(:correct_options)
+      expect(data[:question][:options]).to be_an(Array)
+    end
+
+    it 'refuses a question of another exam' do
+      other = world.add_exam(title: 'Other Teacher Test', creator: world.other_teacher, days_ago: 10, roster: [1], outcomes: { 1 => %w[C] })
+      eq = other.exam_questions.first
+      get "/api/v1/analytics/students/#{world.student(1).id}/exams/#{exam.id}/questions/#{eq.id}", headers: auth_headers(world.admin)
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it 'returns several questions in exam order in one request' do
+      ids = exam.exam_questions.order(:position).limit(2).pluck(:id)
+      path = "/api/v1/analytics/students/#{world.student(1).id}/exams/#{exam.id}/questions"
+      get path, params: { exam_question_ids: ids.reverse.join(',') }, headers: auth_headers(world.admin)
+      expect(response).to have_http_status(:ok)
+      expect(json[:data].pluck(:exam_question_id)).to eq(ids)
+      expect(json[:data].first[:question]).to include(:answer_key, :options)
+    end
+  end
+
+  describe 'subjects across every exam' do
+    it 'adds the subjects of every exam the student took, with correct and wrong counts' do
+      get "/api/v1/analytics/students/#{world.student(1).id}/subjects", headers: auth_headers(world.admin)
+      expect(response).to have_http_status(:ok)
+      data = json[:data]
+      expect(data[:totals][:attempted]).to eq(data[:subjects].sum { |s| s[:attempted] })
+      expect(data[:totals][:correct]).to eq(data[:subjects].sum { |s| s[:correct] })
+      data[:subjects].each { |s| expect(s[:wrong]).to eq(s[:attempted] - s[:correct]) }
+    end
+  end
+
+  describe 'the tree across every exam' do
+    it 'totals the answers of all exams, the same as the subjects' do
+      get "/api/v1/analytics/students/#{world.student(1).id}/tree", headers: auth_headers(world.admin)
+      expect(response).to have_http_status(:ok)
+      data = json[:data]
+      expect(data[:levels]).to eq(%w[subject section chapter topic])
+      get "/api/v1/analytics/students/#{world.student(1).id}/subjects", headers: auth_headers(world.admin)
+      expect(data[:totals][:attempted]).to eq(json[:data][:totals][:attempted])
+      expect(data[:totals][:correct]).to eq(json[:data][:totals][:correct])
+      expect(data[:nodes].sum { |n| n[:attempted] }).to eq(data[:totals][:attempted])
+    end
+  end
 end

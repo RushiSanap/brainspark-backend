@@ -45,7 +45,7 @@ module Api
       end
 
       # GET /api/v1/attendance/students/:student_id/report: the student's marks across every register of their batch.
-      def student_report
+      def student_report # rubocop:disable Metrics/AbcSize
         student = User.where(role: 'student').find(params.expect(:student_id))
         profile = student.student_profile
         raise ActiveRecord::RecordNotFound, "Couldn't find student" unless profile&.batch
@@ -61,6 +61,19 @@ module Api
           present_pct: total.zero? ? nil : ((counts['present'] + counts['late']) * 100.0 / total).round(1),
           recent: recent.map { |r| { date: r.attendance_session.date.iso8601, period: r.attendance_session.period, status: r.status } }
         } }
+      end
+
+      # GET /api/v1/attendance/export?batch_id=&from=&to=: the marks of one batch between two dates, as CSV (one row per mark)
+      def export
+        batch = visible_batch!(params.expect(:batch_id))
+        from = parse_date(params.expect(:from))
+        to = parse_date(params.expect(:to))
+        raise UnprocessableError, 'from must be on or before to' if from > to
+
+        csv = Attendance::ExportCsv.call(batch: batch, from: from, to: to)
+        name = "attendance-#{batch.name.parameterize}-#{from.iso8601}-#{to.iso8601}.csv"
+        response.headers['Content-Disposition'] = %(attachment; filename="#{name}")
+        render body: csv, content_type: 'text/csv'
       end
 
       private

@@ -147,3 +147,32 @@ RSpec.describe 'Attendance report for a student', type: :request do
 end
 
 # rubocop:enable RSpec/MultipleDescribes, RSpec/MultipleMemoizedHelpers
+
+RSpec.describe 'Attendance export', type: :request do
+  let(:admin) { create(:user, :admin) }
+  let(:batch) { create(:batch, name: 'PCM') }
+  let!(:student) { create(:student_user, batch: batch, roll_number: '7') }
+
+  it 'lists the marks of the batch between the two dates, as CSV' do
+    session = AttendanceSession.create!(batch: batch, date: Date.new(2026, 11, 10), period: 'morning', taken_by: admin)
+    AttendanceRecord.create!(attendance_session: session, user: student, status: 'late')
+    AttendanceSession.create!(batch: batch, date: Date.new(2026, 12, 1), period: 'morning', taken_by: admin)
+    get '/api/v1/attendance/export', params: { batch_id: batch.id, from: '2026-11-01', to: '2026-11-30' }, headers: auth_headers(admin)
+    expect(response).to have_http_status(:ok)
+    expect(response.media_type).to eq('text/csv')
+    expect(response.headers['Content-Disposition']).to include('attendance-pcm-2026-11-01-2026-11-30.csv')
+    rows = CSV.parse(response.body)
+    expect(rows.first).to eq(['Batch', 'Date', 'Session', 'Student', 'Roll number', 'Mark'])
+    expect(rows.drop(1)).to eq([['PCM', '2026-11-10', 'morning', student.name, '7', 'late']])
+  end
+
+  it 'gives only the headers when nothing was marked in the period' do
+    get '/api/v1/attendance/export', params: { batch_id: batch.id, from: '2026-11-01', to: '2026-11-02' }, headers: auth_headers(admin)
+    expect(CSV.parse(response.body)).to eq([['Batch', 'Date', 'Session', 'Student', 'Roll number', 'Mark']])
+  end
+
+  it 'refuses a range that ends before it starts' do
+    get '/api/v1/attendance/export', params: { batch_id: batch.id, from: '2026-11-30', to: '2026-11-01' }, headers: auth_headers(admin)
+    expect(response).to have_http_status(:unprocessable_content)
+  end
+end

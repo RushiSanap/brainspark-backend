@@ -29,9 +29,13 @@ module Analytics
     private
 
     def sql(exam)
-      attempts = CountedAttempts.subquery(exam_ids: [exam.id], student_id: @student.id).to_sql
+      tree_sql(CountedAttempts.subquery(exam_ids: [exam.id], student_id: @student.id).to_sql)
+    end
+
+    # The answers of the counted attempts (given as SQL), one row per answered question.
+    def tree_sql(attempts)
       <<~SQL.squish
-        SELECT rsp.outcome, eq.position, q.code,
+        SELECT rsp.outcome, eq.id AS exam_question_id, eq.position, q.code,
                q.subject_id, sub.name AS subject_name,
                q.section_id, sec.name AS section_name,
                q.chapter_id, ch.name AS chapter_name,
@@ -79,7 +83,8 @@ module Analytics
     def question_row(row)
       places = LEVELS.to_h { |lvl| [lvl.to_sym, row["#{lvl}_name"] || 'Untagged'] }
       ids = LEVELS.to_h { |lvl| [:"#{lvl}_id", row["#{lvl}_id"]&.to_i] }
-      { position: row['position'].to_i, code: row['code'], outcome: row['outcome'] }.merge(ids, places)
+      { exam_question_id: row['exam_question_id'].to_i, position: row['position'].to_i, code: row['code'],
+        outcome: row['outcome'] }.merge(ids, places)
     end
 
     def pct(correct, attempted)
