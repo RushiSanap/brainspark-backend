@@ -7,6 +7,13 @@ module Api
         render json: { data: Analytics::StudentReport.call(access: access, student: student) }
       end
 
+      # GET /api/v1/analytics/students/:student_id/progress?level=subject|section|chapter|topic&node_id=: accuracy exam by exam
+      def progress
+        student = access.student!(params[:student_id])
+        render json: { data: Analytics::StudentNodeProgress.call(access: access, student: student, level: params.expect(:level),
+                                                                 node_id: params.expect(:node_id)) }
+      end
+
       # GET /api/v1/analytics/students/:student_id/tree: the answers across every exam, subject > section > chapter > topic
       def tree
         student = access.student!(params[:student_id])

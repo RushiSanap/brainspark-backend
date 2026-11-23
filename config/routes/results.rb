@@ -9,6 +9,7 @@ get 'exams/:exam_id/analytics/rank_list', to: 'analytics_rank_list#index', as: :
 get 'analytics/batches/:batch_id', to: 'analytics_batches#show', as: :staff_analytics_batch
 get 'analytics/heatmap', to: 'analytics_heatmap#show', as: :staff_analytics_heatmap
 get 'analytics/students/:student_id', to: 'analytics_students#show', as: :staff_analytics_student
+get 'analytics/students/:student_id/progress', to: 'analytics_students#progress', as: :staff_analytics_student_progress
 get 'analytics/students/:student_id/tree', to: 'analytics_students#tree', as: :staff_analytics_student_tree
 get 'analytics/students/:student_id/subjects', to: 'analytics_students#subjects', as: :staff_analytics_student_subjects
 get 'analytics/students/:student_id/exams/:exam_id', to: 'analytics_students#exam', as: :staff_analytics_student_exam

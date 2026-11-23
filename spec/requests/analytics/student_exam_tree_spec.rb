@@ -109,4 +109,26 @@ RSpec.describe 'Student exam tree', type: :request do
       expect(data[:nodes].sum { |n| n[:attempted] }).to eq(data[:totals][:attempted])
     end
   end
+
+  describe 'progress of one subject across exams' do
+    it 'gives the answers in that subject for each exam, in date order, and the subject total matches' do
+      subject = world.exam.exam_questions.first.question.subject
+      get "/api/v1/analytics/students/#{world.student(1).id}/progress", params: { level: 'subject', node_id: subject.id },
+                                                                        headers: auth_headers(world.admin)
+      expect(response).to have_http_status(:ok)
+      points = json[:data]
+      expect(points).not_to be_empty
+      dates = points.pluck(:date)
+      expect(dates).to eq(dates.sort)
+      get "/api/v1/analytics/students/#{world.student(1).id}/subjects", headers: auth_headers(world.admin)
+      row = json[:data][:subjects].find { |s| s[:id] == subject.id }
+      expect(points.sum { |p| p[:attempted] }).to eq(row[:attempted])
+    end
+
+    it 'refuses an unknown level' do
+      get "/api/v1/analytics/students/#{world.student(1).id}/progress", params: { level: 'question', node_id: 1 },
+                                                                        headers: auth_headers(world.admin)
+      expect(response).to have_http_status(:unprocessable_content)
+    end
+  end
 end
