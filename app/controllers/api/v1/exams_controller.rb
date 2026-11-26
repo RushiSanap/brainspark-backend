@@ -2,7 +2,7 @@ module Api
   module V1
     class ExamsController < ExamsBaseController
       SORTS = %w[created_at updated_at title window_start_at total_questions].freeze
-      PART_FIELDS = %i[id name subject_id question_count duration_minutes position marks_per_question negative_marks].freeze
+      PART_FIELDS = %i[id name subject_id question_count duration_minutes shares_timer position marks_per_question negative_marks].freeze
 
       # GET /api/v1/exams
       def index

@@ -142,7 +142,7 @@ class StudentExamSerializer < BaseSerializer
     exam.parts.map do |part|
       marks = rows.fetch(part.id, [])
       { id: part.id, name: part.name, subject: part.subject&.name, question_count: marks.size,
-        duration_minutes: exam.part_wise_timing ? part.duration_minutes : nil,
+        duration_minutes: exam.part_wise_timing ? part.duration_minutes : nil, shares_timer: exam.part_wise_timing && part.shares_timer,
         marks: marks.map { |r| r[1].to_f }.uniq.sort, negative_marks: effective_negatives(marks) }
     end
   end

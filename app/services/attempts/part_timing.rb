@@ -1,5 +1,6 @@
 module Attempts
-  # Part-wise timing: each ExamPart has its own duration; part N unlocks when part N-1's time is over.
+  # Part-wise timing: each timing block has one duration (its first part's); the block after it unlocks when that time is over.
+  # A part that shares its timer with the part above is in the same block, so it has that block's status and clock.
   # Offsets are measured in "active" seconds (pauses excluded). Extra time (profile %, compensatory, grants) scales every
   # part by (base + extra) / base; the last part always runs until the overall end of the attempt.
   class PartTiming
@@ -29,21 +30,26 @@ module Attempts
 
     private
 
-    def build
+    def build # rubocop:disable Metrics/CyclomaticComplexity
       list = @exam.parts.to_a
       return list.map { |p| Part.new(part: p, status: 'open', remaining_seconds: nil, limit_seconds: nil) } unless enabled?
 
       elapsed = @clock.elapsed_active_seconds
       overall = @clock.remaining_seconds
       factor = scale_factor
+      blocks = ExamPart.timing_blocks(list)
       start = 0.0
-      list.each_with_index.map do |part, idx|
-        limit = part.duration_minutes.to_i.positive? ? part.duration_minutes * 60 * factor : nil
-        last = idx == list.size - 1
+      blocks.each_with_index.flat_map do |block, idx|
+        head = block.first
+        limit = head.duration_minutes.to_i.positive? ? head.duration_minutes * 60 * factor : nil
+        last = idx == blocks.size - 1
         finish = limit && !last ? start + limit : Float::INFINITY
-        entry = entry_for(part, start, finish, elapsed, overall, limit)
+        entry = entry_for(head, start, finish, elapsed, overall, limit)
         start = finish
-        entry
+        # every part of a shared block has the block's status and clock
+        block.map do |part|
+          Part.new(part: part, status: entry.status, remaining_seconds: entry.remaining_seconds, limit_seconds: entry.limit_seconds)
+        end
       end
     end
 

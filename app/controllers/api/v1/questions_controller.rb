@@ -138,6 +138,18 @@ module Api
         render json: { data: { deleted_ids: result.deleted_ids, failed: result.failed } }
       end
 
+      # POST /questions/bank_pdf { ids: [...], summary?: 'Mathematics', include_answer_key?: true } -> the PDF of these questions, at once
+      def bank_pdf
+        ids = Array(params[:ids]).compact_blank.map(&:to_i).uniq
+        raise UnprocessableError, 'Choose at least one question.' if ids.empty?
+
+        questions = Questions::Search.new({ ids: ids }, user: current_user).sorted
+                                     .limit(QuestionDownload::MAX_QUESTIONS).includes(*QuestionDownloadJob::INCLUDES).to_a
+        built = Pdf::QuestionBank.call(questions: questions, summary: params[:summary].to_s.presence || 'selected', user: current_user,
+                                       include_answer_key: truthy?(params.fetch(:include_answer_key, true)))
+        send_data built.io.string, type: built.content_type, filename: built.filename, disposition: 'attachment'
+      end
+
       # GET /questions/bulk_template -> the CSV staff fill in
       def bulk_template
         send_data Questions::BulkTemplate.csv, type: 'text/csv', filename: 'brainspark-question-upload-template.csv',

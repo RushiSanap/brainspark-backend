@@ -5,6 +5,7 @@ resources :questions, only: %i[index show create update destroy] do
     get :tagging_queue
     post :bulk_update
     post :bulk_delete
+    post :bank_pdf
     post :bulk_upload
     post :answer_key_import
     post :ocr_preview

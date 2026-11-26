@@ -14,7 +14,7 @@ module Exams
       end
     end
 
-    TIMING_HELP = 'With part-wise timing every part needs a duration and the parts must add up to the exam duration.'.freeze
+    TIMING_HELP = 'With part-wise timing every timer needs a duration and the timers must add up to the exam duration.'.freeze
 
     def initialize(exam:, now: Time.current)
       super()
@@ -139,9 +139,10 @@ module Exams
     def part_timing
       return unless @exam.part_wise_timing
 
-      parts = @exam.parts
-      missing = parts.select { |p| p.duration_minutes.to_i <= 0 }
-      ok = missing.empty? && parts.sum { |p| p.duration_minutes.to_i } == @exam.duration_minutes
+      # one duration per timing block: the block's first part carries it (parts sharing a timer carry none)
+      heads = ExamPart.timing_blocks(@exam.parts).map(&:first)
+      missing = heads.select { |p| p.duration_minutes.to_i <= 0 }
+      ok = missing.empty? && heads.sum { |p| p.duration_minutes.to_i } == @exam.duration_minutes
       message = ok ? 'Part timings add up to the exam duration' : TIMING_HELP
       add('part_timing', ok, message)
     end

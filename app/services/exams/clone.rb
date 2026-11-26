@@ -35,7 +35,7 @@ module Exams
     def copy_parts(copy)
       @exam.parts.to_h do |part|
         [part.id, copy.parts.create!(part.attributes.slice('name', 'subject_id', 'position', 'question_count', 'duration_minutes',
-                                                           'marks_per_question', 'negative_marks'))]
+                                                           'shares_timer', 'marks_per_question', 'negative_marks'))]
       end
     end
 

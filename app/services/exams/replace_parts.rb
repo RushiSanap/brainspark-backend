@@ -4,7 +4,7 @@ module Exams
   # Replaces the part list. Parts are matched by id, then by name, so their questions stay attached; a part that is left out
   # must be empty. The exam total_questions becomes the sum of the part counts (total marks follow while they were consistent).
   class ReplaceParts < BaseService
-    FIELDS = %i[name subject_id question_count duration_minutes marks_per_question negative_marks].freeze
+    FIELDS = %i[name subject_id question_count duration_minutes shares_timer marks_per_question negative_marks].freeze
 
     def initialize(exam:, user:, parts:)
       super()
@@ -30,13 +30,14 @@ module Exams
 
     private
 
-    def validate! # rubocop:disable Metrics/CyclomaticComplexity, Metrics/PerceivedComplexity
+    def validate! # rubocop:disable Metrics/CyclomaticComplexity, Metrics/PerceivedComplexity, Metrics/AbcSize
       raise UnprocessableError, 'An exam needs at least one part.' if @parts.empty?
       if Attributes::SINGLE_SUBJECT_CATEGORIES.include?(@exam.category) && @parts.size != 1
         raise UnprocessableError,
               'A single-subject exam has exactly one part.'
       end
       raise UnprocessableError, 'Every part needs a name.' if @parts.any? { |p| p[:name].blank? }
+      raise UnprocessableError, 'The first part has no part above it to share a timer with.' if shares?(@parts.first)
 
       subject_ids = @parts.filter_map { |p| p[:subject_id].presence&.to_i }
       raise UnprocessableError, 'Unknown subject.' if Subject.unscoped.where(id: subject_ids).count != subject_ids.uniq.size
@@ -61,6 +62,10 @@ module Exams
       end
     end
 
+    def shares?(attrs)
+      ActiveModel::Type::Boolean.new.cast(attrs[:shares_timer]) || false
+    end
+
     def match(existing, attrs)
       existing.find { |p| attrs[:id].present? && p.id == attrs[:id].to_i } ||
         existing.find { |p| attrs[:id].blank? && p.name.casecmp?(attrs[:name].to_s.strip) }
@@ -72,6 +77,9 @@ module Exams
       data[:subject_id] = data[:subject_id].presence&.to_i
       data[:question_count] = data[:question_count].to_i
       data[:duration_minutes] = data[:duration_minutes].presence&.to_i
+      data[:shares_timer] = shares?(data)
+      # a part sharing its timer keeps no duration of its own: the block's first part carries the time
+      data[:duration_minutes] = nil if data[:shares_timer]
       data[:marks_per_question] = data[:marks_per_question].presence&.to_d
       data[:negative_marks] = data[:negative_marks].presence&.to_d
       data

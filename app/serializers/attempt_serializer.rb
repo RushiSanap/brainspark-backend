@@ -94,7 +94,7 @@ class AttemptSerializer < BaseSerializer
       {
         id: part.id, name: part.name, position: part.position, subject_id: part.subject_id,
         question_count: by_part.fetch(part.id, []).size, question_ids: by_part.fetch(part.id, []),
-        duration_minutes: part.duration_minutes,
+        duration_minutes: part.duration_minutes, shares_timer: part.shares_timer,
         status: entry.status, remaining_seconds: entry.remaining_seconds
       }
     end

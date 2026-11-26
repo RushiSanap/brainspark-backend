@@ -44,7 +44,7 @@ RSpec.describe 'Exam templates API', type: :request do
       expect(config).to include(total_questions: 20, total_marks: 80.0, negative_marking: true, duration_minutes: 60,
                                 instructions: 'Read carefully')
       expect(config[:settings]).to include(navigation: 'sequential', calculator: 'basic')
-      expect(config[:parts]).to eq([{ name: 'Physics', subject_id: subject_record.id, subject_name: 'Physics', question_count: 20, duration_minutes: nil,
+      expect(config[:parts]).to eq([{ name: 'Physics', subject_id: subject_record.id, subject_name: 'Physics', question_count: 20, duration_minutes: nil, shares_timer: false,
                                       marks_per_question: 4.0, negative_marks: nil }])
       expect(config).not_to include(:window_start_at)
       expect(json[:data]).to include(name: 'Weekly physics', builtin: false)

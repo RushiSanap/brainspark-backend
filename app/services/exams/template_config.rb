@@ -18,8 +18,8 @@ module Exams
 
     def part_config(part)
       { 'name' => part.name, 'subject_id' => part.subject_id, 'subject_name' => part.subject&.name, 'question_count' => part.question_count,
-        'duration_minutes' => part.duration_minutes, 'marks_per_question' => part.marks_per_question&.to_f,
-        'negative_marks' => part.negative_marks&.to_f }
+        'duration_minutes' => part.duration_minutes, 'shares_timer' => part.shares_timer,
+        'marks_per_question' => part.marks_per_question&.to_f, 'negative_marks' => part.negative_marks&.to_f }
     end
 
     # Exam attributes carried by a template.
@@ -27,7 +27,8 @@ module Exams
       config = (config || {}).stringify_keys
       attrs = config.slice(*PATTERN_KEYS).symbolize_keys
       attrs.merge!((config['settings'] || {}).slice(*SETTING_KEYS).symbolize_keys)
-      name = config['target_exam_name'] || config['target_exam_code'] # older templates stored a code, which was the name for the seeded exams
+      # older templates stored a code, which was the name for the seeded exams
+      name = config['target_exam_name'] || config['target_exam_code']
       target = name && TargetExam.where('lower(name) = ?', name.to_s.downcase).first
       attrs[:target_exam_id] = target.id if target
       attrs
@@ -39,7 +40,8 @@ module Exams
         p = p.stringify_keys
         subject_id = p['subject_id'] && Subject.unscoped.exists?(p['subject_id']) ? p['subject_id'] : subject_by_name(p['subject_name'])&.id
         { name: p['name'], subject_id: subject_id, question_count: p['question_count'].to_i, duration_minutes: p['duration_minutes'],
-          marks_per_question: p['marks_per_question'], negative_marks: p['negative_marks'], position: i }
+          shares_timer: i.positive? && p['shares_timer'] == true, marks_per_question: p['marks_per_question'],
+          negative_marks: p['negative_marks'], position: i }
       end
     end
 
