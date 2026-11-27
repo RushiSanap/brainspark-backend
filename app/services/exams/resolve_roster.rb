@@ -4,15 +4,17 @@ module Exams
   #   Exams::ResolveRoster.call(exam: exam)             # whole exam
   #   Exams::ResolveRoster.call(exam: exam, batch_ids: teacher_batch_ids) # only students of these batches
   class ResolveRoster < BaseService
-    def initialize(exam:, batch_ids: nil)
+    # assignments: rows to resolve instead of the exam's saved ones (a draft that is not saved yet)
+    def initialize(exam:, batch_ids: nil, assignments: nil)
       super()
       @exam = exam
       @batch_ids = batch_ids
+      @assignments = assignments
     end
 
     def call
       reasons = Hash.new { |h, k| h[k] = [] }
-      rows = @exam.assignments.to_a
+      rows = @assignments || @exam.assignments.to_a
       add(reasons, 'individual', direct(rows))
       add(reasons, 'batch', in_batches(rows))
       add(reasons, 'grade', in_grades(rows))

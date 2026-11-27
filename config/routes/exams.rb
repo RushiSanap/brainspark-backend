@@ -11,6 +11,7 @@ resources :exams, only: %i[index show create update destroy] do
     get :assignments, to: 'exam_assignments#show'
     put :assignments, to: 'exam_assignments#update'
     get :roster, to: 'exam_assignments#roster'
+    post :roster_preview, to: 'exam_assignments#roster_preview'
 
     post 'selection/pool_preview', to: 'exam_selection#pool_preview', as: :selection_pool_preview
     post 'selection/generate', to: 'exam_selection#generate', as: :selection_generate

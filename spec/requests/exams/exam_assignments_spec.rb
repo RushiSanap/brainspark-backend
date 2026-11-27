@@ -15,6 +15,22 @@ RSpec.describe 'Exam assignments and roster API', type: :request do
   let!(:in_a) { create_list(:student_user, 2, batch: batch_a) }
   let!(:in_b) { create(:student_user, batch: batch_b) }
 
+  describe 'POST /exams/:id/roster_preview' do
+    it 'resolves the draft without saving it' do
+      post "/api/v1/exams/#{exam.id}/roster_preview", params: { grade_ids: [grade11.id], location_ids: [loc_a.id] }, headers: auth_headers(admin), as: :json
+      expect(response).to have_http_status(:ok)
+      expect(json[:data].pluck(:student_id)).to match_array(in_a.map(&:id))
+      expect(exam.assignments.count).to eq(0)
+    end
+
+    it 'follows the draft as it changes, without a saved roster' do
+      post "/api/v1/exams/#{exam.id}/roster_preview", params: { batch_ids: [batch_b.id] }, headers: auth_headers(admin), as: :json
+      expect(json[:data].pluck(:student_id)).to eq([in_b.id])
+      expect(json[:data].first[:via]).to eq(['batch'])
+      expect(json[:data].first[:on_roster]).to be(false)
+    end
+  end
+
   describe 'PUT /exams/:id/assignments' do
     it 'stores class, batch and individual rows', doc: 'exams_assignments_update' do
       extra = create(:student_user)

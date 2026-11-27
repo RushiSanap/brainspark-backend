@@ -20,13 +20,40 @@ module Api
         exam = load_exam
         via = Exams::ResolveRoster.call(exam: exam, batch_ids: access.batch_ids)
         rows = exam.exam_students.index_by(&:student_id)
-        ids = exam.draft? ? via.keys : rows.keys
-        users = roster_users(ids)
-        pagy, records = paginate(users)
-        render json: { data: records.map { |u| ExamRosterEntrySerializer.new(u, via: via, rows: rows).as_json }, meta: page_meta(pagy) }
+        render_roster(via, rows, exam.draft? ? via.keys : rows.keys)
+      end
+
+      # POST /api/v1/exams/:id/roster_preview { grade_ids, location_ids, batch_ids, student_ids }
+      # The roster the draft would give, without saving it (so the list follows the filters as they are picked).
+      def roster_preview
+        exam = load_exam
+        via = Exams::ResolveRoster.call(exam: exam, batch_ids: access.batch_ids, assignments: draft_rows)
+        render_roster(via, {}, via.keys)
       end
 
       private
+
+      DraftRow = Struct.new(:assignable_type, :assignable_id, :location_id)
+
+      def draft_rows
+        draft = params.permit(grade_ids: [], batch_ids: [], student_ids: [], location_ids: [])
+        locations = draft_ids(draft, :location_ids)
+        grade_rows = draft_ids(draft, :grade_ids).flat_map do |grade|
+          (locations.presence || [nil]).map { |loc| DraftRow.new('Grade', grade, loc) }
+        end
+        rows = grade_rows
+        rows += draft_ids(draft, :batch_ids).map { |id| DraftRow.new('Batch', id, nil) }
+        rows + draft_ids(draft, :student_ids).map { |id| DraftRow.new('User', id, nil) }
+      end
+
+      def draft_ids(draft, key)
+        Array(draft[key]).map(&:to_s).grep(/\A\d+\z/).map(&:to_i).uniq
+      end
+
+      def render_roster(via, rows, ids)
+        pagy, records = paginate(roster_users(ids))
+        render json: { data: records.map { |u| ExamRosterEntrySerializer.new(u, via: via, rows: rows).as_json }, meta: page_meta(pagy) }
+      end
 
       def roster_size(exam)
         exam.draft? ? Exams::ResolveRoster.call(exam: exam).size : exam.exam_students.count
