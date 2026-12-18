@@ -20,10 +20,13 @@ module Api
       end
 
       # POST /exams/:exam_id/results/reevaluate
+      # Re-evaluates now; on a published exam the students whose score changed are told.
       def reevaluate
-        count = Evaluation::ReevaluateExam.call(exam: @exam)
-        audit!('results.reevaluate', @exam, metadata: { evaluated: count })
-        render json: { data: payload(@exam).merge(evaluated: count) }
+        outcome = Results::Reevaluate.call(exam: @exam)
+        audit!('results.reevaluate', @exam,
+               metadata: { evaluated: outcome.evaluated, changed: outcome.changed, notified: outcome.notified })
+        render json: { data: payload(@exam).merge(evaluated: outcome.evaluated, changed: outcome.changed,
+                                                  notified: outcome.notified) }
       end
 
       private

@@ -71,6 +71,26 @@ RSpec.describe 'Result publishing (staff)', type: :request do
   end
 
   describe 'POST reevaluate' do
+    it 'tells nobody before the results are published' do
+      eqs[1].update!(key_override: { 'correct_options' => ['A'] })
+      post_as(teacher, 'reevaluate')
+      expect(json[:data]).to include(evaluated: 1, changed: 0, notified: 0)
+      expect(Notification.where(kind: 'result_updated')).to be_empty
+    end
+
+    it 'tells only the students whose score changed, once results are published' do
+      post_as(teacher, 'publish')
+      post_as(teacher, 'reevaluate')
+      expect(json[:data]).to include(changed: 0, notified: 0)
+      expect(Notification.where(user_id: student.id, kind: 'result_updated')).to be_empty
+
+      eqs[1].update!(key_override: { 'correct_options' => ['A'] })
+      post_as(teacher, 'reevaluate')
+      expect(json[:data]).to include(evaluated: 1, changed: 1, notified: 1, results_published: true)
+      expect(attempt.result.reload.score).to eq(8)
+      expect(Notification.where(user_id: student.id, kind: 'result_updated').count).to eq(1)
+    end
+
     it 'recomputes results and ranks after a key change' do
       eqs[1].update!(key_override: { 'correct_options' => ['A'] })
       post_as(teacher, 'reevaluate')

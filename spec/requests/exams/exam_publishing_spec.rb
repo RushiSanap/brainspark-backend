@@ -75,6 +75,13 @@ RSpec.describe 'Exam validation, publishing and changes after publishing', type:
   end
 
   describe 'POST /exams/:id/publish' do
+    it 'publishes nothing when a notification cannot be sent (all or nothing)' do
+      allow(Exams::Messages).to receive(:broadcast).and_raise(ActiveRecord::StatementInvalid, 'notification store down')
+      expect { post "/api/v1/exams/#{exam.id}/publish", headers: headers }.to raise_error(ActiveRecord::StatementInvalid)
+      expect(exam.reload).to be_draft
+      expect(exam.exam_students).to be_empty
+    end
+
     it 'publishes, freezes versions, builds the roster and notifies students', doc: 'exams_publish' do
       question = exam.exam_questions.first.question
       v2 = QuestionVersion.create!(question: question, version_number: 2, display_mode: 'text', question_text: 'v2',

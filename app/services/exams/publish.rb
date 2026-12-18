@@ -5,6 +5,7 @@ module Exams
   #   3. status published + published_at, builds the roster (Exams::SyncRoster)
   #   4. records question usage (Questions::UsageTracker.record_exam_use, when available)
   #   5. notifies every rostered student (kind exam_scheduled)
+  # 2-5 run in the same transaction: if any step fails, nothing is published and the staff member can try again.
   class Publish < BaseService
     def initialize(exam:, user:, now: Time.current)
       super()
@@ -25,8 +26,8 @@ module Exams
         RefreshVersions.call(exam: @exam)
         @exam.update!(status: 'published', published_at: @now)
         SyncRoster.call(exam: @exam)
+        after_publish
       end
-      after_publish
       @exam
     end
 
