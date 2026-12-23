@@ -1,0 +1,15 @@
+.git
+.github
+.env
+.env.*
+!.env.example
+log/*
+tmp/*
+storage/*
+coverage
+spec
+docs
+deploy
+node_modules
+Dockerfile
+.dockerignore
