@@ -1,0 +1,11 @@
+{$APP_DOMAIN} {
+	encode gzip
+	# React frontend
+	reverse_proxy frontend:80
+}
+
+{$API_DOMAIN} {
+	encode gzip
+	# Rails API (also serves /rails/* for file downloads and /up for health checks)
+	reverse_proxy web:3000
+}

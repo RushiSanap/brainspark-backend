@@ -1,0 +1,82 @@
+# Production stack on the VPS. Copied to /opt/brainspark by the backend workflow.
+# Secrets and image tags live in /opt/brainspark/.env (never committed).
+name: brainspark
+
+x-app: &app
+  image: ghcr.io/${GHCR_OWNER}/brainspark-backend:${BACKEND_TAG}
+  restart: unless-stopped
+  env_file: .env
+  environment:
+    RAILS_ENV: production
+    DATABASE_URL: postgres://brainspark_backend:${POSTGRES_PASSWORD}@postgres:5432/brainspark_backend_production
+    REDIS_URL: redis://redis:6379/0
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_started
+  volumes:
+    - app_storage:/app/storage
+
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: brainspark_backend
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: brainspark_backend_production
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U brainspark_backend -d brainspark_backend_production"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+
+  web:
+    <<: *app
+    expose:
+      - "3000"
+
+  worker:
+    <<: *app
+    command: ["bundle", "exec", "sidekiq", "-e", "production"]
+    expose: []
+
+  frontend:
+    image: ghcr.io/${GHCR_OWNER}/brainspark-frontend:${FRONTEND_TAG}
+    restart: unless-stopped
+    expose:
+      - "80"
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN}
+      API_DOMAIN: ${API_DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - web
+      - frontend
+
+volumes:
+  pg_data:
+  redis_data:
+  app_storage:
+  caddy_data:
+  caddy_config:
