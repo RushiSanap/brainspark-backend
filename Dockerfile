@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-ARG RUBY_VERSION=3.4.6
+ARG RUBY_VERSION=3.4.13
 
 FROM ruby:${RUBY_VERSION}-slim-bookworm AS base
 ENV RAILS_ENV=production \
