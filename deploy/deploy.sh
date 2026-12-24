@@ -22,7 +22,8 @@ case "$SERVICE" in
     docker compose pull web worker
     # Migrations run before the new code starts serving traffic.
     docker compose run --rm web bin/rails db:migrate
-    docker compose up -d web worker
+    # Caddy serves HTTPS and routes both domains; it must be running for the health check.
+    docker compose up -d web worker caddy
     # Wait for the app to answer through Caddy, then fail the deploy if it doesn't.
     API_DOMAIN="$(grep '^API_DOMAIN=' .env | cut -d= -f2-)"
     curl -fsS --retry 15 --retry-delay 4 --retry-all-errors "https://${API_DOMAIN}/up"
