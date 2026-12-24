@@ -15,7 +15,12 @@ concurrency:
 
 jobs:
   test:
+    name: test (shard ${{ matrix.index }} of 4)
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        index: [0, 1, 2, 3]
     services:
       postgres:
         image: postgres:16
@@ -46,7 +51,17 @@ jobs:
           bundler-cache: true
       # Schema only, no seeds: specs create their own records and seed data would collide with them.
       - run: bin/rails db:create db:schema:load
-      - run: bundle exec rspec
+      # Each shard runs every 4th spec file (same split as the catalog CI).
+      - name: Run specs (shard ${{ matrix.index }} of 4)
+        env:
+          SHARD_TOTAL: 4
+          SHARD_INDEX: ${{ matrix.index }}
+        run: |
+          SPECS=$(find spec -name "*_spec.rb" \
+            -not -path "*/support/*" \
+            -not -path "*/fixtures/*" | \
+            sort | awk "NR % ${SHARD_TOTAL} == ${SHARD_INDEX}")
+          bundle exec rspec $SPECS
 
   lint:
     # Non-blocking until the existing RuboCop offenses are cleaned up.
