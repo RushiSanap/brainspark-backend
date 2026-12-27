@@ -9,6 +9,7 @@ class User < ApplicationRecord
   has_many :teaching_subjects, through: :teacher_subjects, source: :subject
   has_many :teaching_assignments, foreign_key: :teacher_id, dependent: :destroy, inverse_of: :teacher
   has_many :notifications, dependent: :delete_all
+  has_many :device_tokens, dependent: :delete_all
   has_one_attached :photo
 
   validates :name, :username, presence: true
