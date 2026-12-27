@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_26_100001) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_26_100001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
@@ -248,6 +248,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_26_100001) do
     t.index ["grade_id"], name: "index_courses_on_grade_id"
     t.index ["location_id", "grade_id"], name: "index_courses_one_per_location_and_grade", unique: true
     t.index ["location_id"], name: "index_courses_on_location_id"
+  end
+
+  create_table "device_tokens", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "token", null: false
+    t.string "platform", null: false
+    t.datetime "last_seen_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["token"], name: "index_device_tokens_on_token", unique: true
+    t.index ["user_id"], name: "index_device_tokens_on_user_id"
   end
 
   create_table "exam_assignments", force: :cascade do |t|
@@ -785,6 +796,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_26_100001) do
   add_foreign_key "attempts", "auth_sessions"
   add_foreign_key "attempts", "exams"
   add_foreign_key "attempts", "users", column: "student_id"
+  add_foreign_key "attendance_records", "attendance_sessions"
+  add_foreign_key "attendance_records", "users"
+  add_foreign_key "attendance_sessions", "batches"
+  add_foreign_key "attendance_sessions", "users", column: "taken_by_id"
   add_foreign_key "audit_logs", "users", column: "actor_id"
   add_foreign_key "auth_sessions", "users"
   add_foreign_key "batch_enrollments", "batches"
@@ -800,6 +815,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_26_100001) do
   add_foreign_key "course_subjects", "subjects"
   add_foreign_key "courses", "grades"
   add_foreign_key "courses", "locations"
+  add_foreign_key "device_tokens", "users"
   add_foreign_key "exam_assignments", "exams"
   add_foreign_key "exam_assignments", "locations"
   add_foreign_key "exam_grades", "exams"
@@ -855,6 +871,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_26_100001) do
   add_foreign_key "student_profiles", "users"
   add_foreign_key "subject_grades", "grades"
   add_foreign_key "subject_grades", "subjects"
+  add_foreign_key "teacher_attendance_records", "users"
+  add_foreign_key "teacher_attendance_records", "users", column: "marked_by_id"
   add_foreign_key "teacher_subjects", "subjects"
   add_foreign_key "teacher_subjects", "users", column: "teacher_id"
   add_foreign_key "teaching_assignments", "batches"
@@ -862,10 +880,4 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_26_100001) do
   add_foreign_key "teaching_assignments", "subjects"
   add_foreign_key "teaching_assignments", "users", column: "teacher_id"
   add_foreign_key "topics", "chapters"
-  add_foreign_key "attendance_records", "attendance_sessions"
-  add_foreign_key "attendance_records", "users"
-  add_foreign_key "attendance_sessions", "batches"
-  add_foreign_key "attendance_sessions", "users", column: "taken_by_id"
-  add_foreign_key "teacher_attendance_records", "users"
-  add_foreign_key "teacher_attendance_records", "users", column: "marked_by_id"
 end

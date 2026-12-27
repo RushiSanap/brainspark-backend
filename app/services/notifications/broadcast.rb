@@ -5,8 +5,10 @@ module Notifications
   # Rows are inserted in slices of 500, so broadcasting to thousands of students stays fast. Returns the number of users reached.
   class Broadcast < BaseService
     SLICE = 500
+    # Kinds that are also sent as push notifications to the students' devices.
+    PUSH_KINDS = %w[exam_reminder].freeze
 
-    def initialize(users:, kind:, title:, body: nil, data: {}, email: true, parents: false) # rubocop:disable Metrics/ParameterLists
+    def initialize(users:, kind:, title:, body: nil, data: {}, email: true, parents: false, image_url: nil) # rubocop:disable Metrics/ParameterLists
       super()
       @users = users
       @kind = kind
@@ -15,6 +17,7 @@ module Notifications
       @data = data
       @email = email
       @parents = parents
+      @image_url = image_url
     end
 
     def call
@@ -32,6 +35,13 @@ module Notifications
       ids = insert_notifications(users)
       users.each { |user| NotificationEmailJob.perform_later(ids[user.id]) if user.email.present? && ids[user.id] } if @email
       users.each { |user| ParentEmailJob.perform_later(user.id, @kind, @title, @body.to_s) } if @parents
+      enqueue_push(users)
+    end
+
+    def enqueue_push(users)
+      return unless PUSH_KINDS.include?(@kind)
+
+      PushNotificationJob.perform_later(users.map(&:id), @kind, @title, @body.to_s, @data.stringify_keys, @image_url)
     end
 
     # Returns { user_id => notification_id }

@@ -1,3 +1,4 @@
+# rubocop:disable Metrics/BlockLength -- this file lists every student endpoint; it runs one line over the limit
 # Routes for the student area (drawn inside namespace :api, :v1).
 # Student exam-taking engine, results, progress. All endpoints require a student token.
 namespace :student do
@@ -29,4 +30,6 @@ namespace :student do
   get 'progress', to: 'progress#show'
   resources :bookmarks, only: %i[index create destroy]
   get 'practice/wrong_questions', to: 'practice#wrong_questions'
+  resources :devices, only: :create # push tokens for alerts (Android FCM, web push)
 end
+# rubocop:enable Metrics/BlockLength
